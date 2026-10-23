@@ -3,9 +3,10 @@
 namespace App\Modules\Core\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Organisation extends Model
 {
@@ -21,29 +22,43 @@ class Organisation extends Model
         'doc_prefix_sale', 'doc_prefix_proforma',
         'doc_prefix_delivery', 'doc_prefix_purchase',
         'sequence_padding',
-        'default_tax_rate',
+        'default_tax_id',
         'low_stock_threshold_mode', 'low_stock_threshold',
         'barcode_scanner_enabled', 'thermal_print_logo', 'import_export_enabled',
         'document_header', 'document_footer', 'template_name',
     ];
 
     protected $casts = [
-        'fiscal_year_start'        => 'date',
-        'barcode_scanner_enabled'  => 'boolean',
-        'thermal_print_logo'       => 'boolean',
-        'import_export_enabled'    => 'boolean',
-        'document_header'          => 'array',
-        'document_footer'          => 'array',
-        'default_tax_rate'         => 'decimal:2',
-        'low_stock_threshold'      => 'decimal:4',
-        'sequence_padding'         => 'integer',
+        'fiscal_year_start' => 'date',
+        'barcode_scanner_enabled' => 'boolean',
+        'thermal_print_logo' => 'boolean',
+        'import_export_enabled' => 'boolean',
+        'document_header' => 'array',
+        'document_footer' => 'array',
+        'low_stock_threshold' => 'decimal:4',
+        'sequence_padding' => 'integer',
     ];
 
     // ─── Relations ────────────────────────────────────────────────────────────
 
+    /** Abonnement courant : le plus récent parmi les abonnements actifs. */
     public function subscription(): HasOne
     {
-        return $this->hasOne(Subscription::class)->latestOfMany('created_at');
+        return $this->hasOne(Subscription::class)->ofMany(
+            ['starts_at' => 'max', 'id' => 'max'],
+            fn ($query) => $query->where('status', 'active')
+        );
+    }
+
+    /** Historique complet des abonnements (actifs, expirés, remplacés). */
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
     }
 
     public function fiscalYears(): HasMany
@@ -71,5 +86,20 @@ class Organisation extends Model
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
+    }
+
+    public function taxTypes(): HasMany
+    {
+        return $this->hasMany(TaxType::class);
+    }
+
+    public function taxes(): HasMany
+    {
+        return $this->hasMany(Tax::class);
+    }
+
+    public function defaultTax(): BelongsTo
+    {
+        return $this->belongsTo(Tax::class, 'default_tax_id');
     }
 }

@@ -13,11 +13,12 @@ class Role extends Model
     use BelongsToTenant;
 
     protected $fillable = [
-        'organisation_id', 'name', 'is_system', 'hierarchy_level',
+        'organisation_id', 'name', 'is_system', 'is_active', 'hierarchy_level',
     ];
 
     protected $casts = [
-        'is_system'       => 'boolean',
+        'is_system' => 'boolean',
+        'is_active' => 'boolean',
         'hierarchy_level' => 'integer',
     ];
 

@@ -11,7 +11,7 @@ class Permission extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'name', 'display_name', 'permission_group',
+        'name', 'permission_group',
     ];
 
     // ─── Relations ────────────────────────────────────────────────────────────

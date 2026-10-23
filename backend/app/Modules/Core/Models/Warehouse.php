@@ -5,13 +5,14 @@ namespace App\Modules\Core\Models;
 use App\Modules\Core\Traits\BelongsToTenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Warehouse extends Model
 {
-    use BelongsToTenant, SoftDeletes;
+    use BelongsToTenant;
+    use SoftDeletes;
 
     protected $fillable = [
         'organisation_id', 'name', 'address', 'is_active',

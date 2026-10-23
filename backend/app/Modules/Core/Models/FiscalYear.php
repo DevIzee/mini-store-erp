@@ -18,7 +18,7 @@ class FiscalYear extends Model
 
     protected $casts = [
         'starts_at' => 'date',
-        'ends_at'   => 'date',
+        'ends_at' => 'date',
     ];
 
     // ─── Relations ────────────────────────────────────────────────────────────

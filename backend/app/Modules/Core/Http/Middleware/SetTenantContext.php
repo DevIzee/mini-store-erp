@@ -21,7 +21,7 @@ class SetTenantContext
         if ($tenantId === null) {
             return response()->json([
                 'message' => 'Session expirée. Veuillez vous reconnecter.',
-                'code'    => 'SESSION_EXPIRED',
+                'code' => 'SESSION_EXPIRED',
             ], 401);
         }
 

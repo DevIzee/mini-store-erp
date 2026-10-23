@@ -27,11 +27,13 @@ app/
         ├── Actions/          -- logique métier unitaire (CreateSaleAction, etc.)
         ├── Http/
         │   ├── Controllers/
+        │   ├── Middleware/   -- ex. SetTenantContext, CheckFiscalYear (Core)
         │   └── Requests/     -- FormRequest de validation
         ├── Models/
         ├── Observers/        -- événements Eloquent (SaleObserver)
         ├── Resources/        -- API Resources (DTO sortie)
-        └── Services/         -- services complexes multi-steps
+        ├── Services/         -- services complexes multi-steps
+        └── Traits/           -- traits partagés (ex. BelongsToTenant dans Core)
 ```
 
 Les migrations restent dans `database/migrations/` (convention Laravel — les outils Artisan s'y attendent). Les seeders dans `database/seeders/`.
@@ -94,10 +96,12 @@ L'Observer `SaleObserver::created()` décrémente le stock. Séparation claire :
 ## Conséquences
 
 **Positives :**
+
 - Chaque module est raisonnable isolément — on peut lire `app/Modules/Ventes/` sans connaître le reste
 - Suppression ou désactivation d'un module = supprimer un dossier + ses routes
 - Tests organisés en miroir : `tests/Feature/Modules/Ventes/`
 
 **Négatives / risques :**
+
 - Les imports cross-module doivent être vérifiés à la review (pas d'outil de lint automatique prévu en v1) — la convention est documentée ici
 - Artisan `make:model`, `make:controller` créent dans les dossiers par défaut → toujours passer `--path` ou déplacer manuellement

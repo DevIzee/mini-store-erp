@@ -18,7 +18,8 @@ Ce backend expose l'ensemble des endpoints métier : gestion des articles, du st
 ## Installation
 
 ```bash
-php artisan migrate:fresh
+php artisan migrate:fresh --seed
+php artisan tinker --execute="echo App\Modules\Core\Models\Organisation::first()->defaultTax->name;"
 composer run setup
 ```
 
@@ -27,6 +28,7 @@ Cette commande installe les dépendances, génère la clé d'application, exécu
 ## Démarrage
 
 ```bash
+vendor/bin/pint
 composer run dev
 ```
 

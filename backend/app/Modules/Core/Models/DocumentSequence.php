@@ -11,8 +11,10 @@ class DocumentSequence extends Model
     //     Accès exclusif via DocumentNumberingService::next() avec lockForUpdate().
     //     Pas de BelongsToTenant — la séquence est une ressource système critique.
 
-    public $timestamps    = false;
-    public $incrementing  = false;
+    public $timestamps = false;
+
+    public $incrementing = false;
+
     protected $primaryKey = null;  // Clé primaire composite gérée en SQL brut
 
     protected $fillable = [

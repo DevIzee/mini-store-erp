@@ -37,8 +37,7 @@ return new class extends Migration
             $table->string('doc_prefix_purchase', 10)->default('BC');
             $table->unsignedTinyInteger('sequence_padding')->default(6);
 
-            // Taxes & stock
-            $table->decimal('default_tax_rate', 5, 2)->nullable();
+            // Stock
             $table->string('low_stock_threshold_mode', 10)->default('global'); // global | per_item
             $table->decimal('low_stock_threshold', 15, 4)->nullable();
 

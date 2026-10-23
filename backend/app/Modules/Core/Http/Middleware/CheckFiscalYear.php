@@ -28,7 +28,7 @@ class CheckFiscalYear
         if ($fiscalYear === null) {
             return response()->json([
                 'message' => 'Aucun exercice fiscal ouvert. Créez ou ouvrez un exercice avant de continuer.',
-                'code'    => 'FISCAL_YEAR_CLOSED',
+                'code' => 'FISCAL_YEAR_CLOSED',
             ], 422);
         }
 

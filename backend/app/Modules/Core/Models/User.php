@@ -3,14 +3,16 @@
 namespace App\Modules\Core\Models;
 
 use App\Modules\Core\Traits\BelongsToTenant;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class User extends Authenticatable
 {
-    use BelongsToTenant, SoftDeletes, Notifiable;
+    use BelongsToTenant;
+    use Notifiable;
+    use SoftDeletes;
 
     protected $fillable = [
         'organisation_id', 'role_id', 'warehouse_id',
@@ -24,9 +26,9 @@ class User extends Authenticatable
 
     protected $casts = [
         'email_verified_at' => 'datetime',
-        'last_login_at'     => 'datetime',
-        'is_active'         => 'boolean',
-        'password'          => 'hashed',
+        'last_login_at' => 'datetime',
+        'is_active' => 'boolean',
+        'password' => 'hashed',
     ];
 
     // ─── Relations ────────────────────────────────────────────────────────────

@@ -14,15 +14,15 @@ class DocumentNumberingService
      * Utilise lockForUpdate() sur la ligne exacte (clé primaire composite)
      * pour éviter tout doublon en environnement concurrent.
      *
-     * @param  string $type  'sale' | 'proforma' | 'delivery_note' | 'purchase_order'
-     * @return string        Ex: "FAC-2025-000042"
+     * @param  string  $type  'sale' | 'proforma' | 'delivery_note' | 'purchase_order'
+     * @return string Ex: "FAC-2025-000042"
      */
     public function next(int $organisationId, string $type, int $fiscalYearId): string
     {
         // Charger les données nécessaires AVANT la transaction
         // pour ne pas bloquer inutilement pendant les requêtes Eloquent.
         $organisation = Organisation::findOrFail($organisationId);
-        $fiscalYear   = FiscalYear::findOrFail($fiscalYearId);
+        $fiscalYear = FiscalYear::findOrFail($fiscalYearId);
 
         $nextValue = DB::transaction(function () use ($organisationId, $type, $fiscalYearId) {
             $sequence = DB::table('document_sequences')
@@ -36,9 +36,9 @@ class DocumentNumberingService
                 // Première utilisation pour ce type + exercice fiscal
                 DB::table('document_sequences')->insert([
                     'organisation_id' => $organisationId,
-                    'document_type'   => $type,
-                    'fiscal_year_id'  => $fiscalYearId,
-                    'last_value'      => 1,
+                    'document_type' => $type,
+                    'fiscal_year_id' => $fiscalYearId,
+                    'last_value' => 1,
                 ]);
 
                 return 1;
@@ -67,7 +67,7 @@ class DocumentNumberingService
         int $value
     ): string {
         $prefix = $this->resolvePrefix($organisation, $type);
-        $year   = $fiscalYear->starts_at->year;
+        $year = $fiscalYear->starts_at->year;
         $padded = str_pad($value, $organisation->sequence_padding, '0', STR_PAD_LEFT);
 
         return "{$prefix}-{$year}-{$padded}";
@@ -76,11 +76,11 @@ class DocumentNumberingService
     private function resolvePrefix(Organisation $organisation, string $type): string
     {
         return match ($type) {
-            'sale'           => $organisation->doc_prefix_sale,
-            'proforma'       => $organisation->doc_prefix_proforma,
-            'delivery_note'  => $organisation->doc_prefix_delivery,
+            'sale' => $organisation->doc_prefix_sale,
+            'proforma' => $organisation->doc_prefix_proforma,
+            'delivery_note' => $organisation->doc_prefix_delivery,
             'purchase_order' => $organisation->doc_prefix_purchase,
-            default          => strtoupper($type),
+            default => strtoupper($type),
         };
     }
 }

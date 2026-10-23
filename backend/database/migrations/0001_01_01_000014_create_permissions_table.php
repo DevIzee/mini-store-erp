@@ -13,7 +13,6 @@ return new class extends Migration
         Schema::create('permissions', function (Blueprint $table) {
             $table->id();
             $table->string('name', 100)->unique();   // 'sales.create', 'stock.read'…
-            $table->string('display_name', 200)->nullable();
             $table->string('permission_group', 50)->nullable(); // 'sales' | 'stock' | 'catalogue'… pour UI
 
             $table->index('permission_group');

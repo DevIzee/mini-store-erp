@@ -6,19 +6,19 @@ use App\Modules\Core\Models\User;
 return [
 
     'defaults' => [
-        'guard'     => env('AUTH_GUARD', 'web'),
+        'guard' => env('AUTH_GUARD', 'web'),
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
     ],
 
     'guards' => [
         'web' => [
-            'driver'   => 'session',
+            'driver' => 'session',
             'provider' => 'users',
         ],
 
         // Guard développeur — hors système tenant, IPs whitelistées uniquement
         'super_admin' => [
-            'driver'   => 'session',
+            'driver' => 'session',
             'provider' => 'super_admins',
         ],
     ],
@@ -26,20 +26,20 @@ return [
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
-            'model'  => User::class,
+            'model' => User::class,
         ],
 
         'super_admins' => [
             'driver' => 'eloquent',
-            'model'  => SuperAdmin::class,
+            'model' => SuperAdmin::class,
         ],
     ],
 
     'passwords' => [
         'users' => [
             'provider' => 'users',
-            'table'    => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
-            'expire'   => 60,
+            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'expire' => 60,
             'throttle' => 60,
         ],
     ],

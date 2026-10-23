@@ -12,11 +12,11 @@
 
 Les trois patterns classiques sont :
 
-| Pattern | Description | Isolation | Coût infra |
-|---|---|---|---|
-| Database-per-tenant | Une DB par client | Totale | Très élevé |
-| Schema-per-tenant | Un schéma PostgreSQL par client | Forte | Élevé |
-| Shared DB + `organisation_id` | Une seule DB, colonne tenant sur chaque table | Logique | Faible |
+| Pattern                       | Description                                   | Isolation | Coût infra |
+| ----------------------------- | --------------------------------------------- | --------- | ---------- |
+| Database-per-tenant           | Une DB par client                             | Totale    | Très élevé |
+| Schema-per-tenant             | Un schéma PostgreSQL par client               | Forte     | Élevé      |
+| Shared DB + `organisation_id` | Une seule DB, colonne tenant sur chaque table | Logique   | Faible     |
 
 ## Décision
 
@@ -47,14 +47,16 @@ protected static function booted(): void
 ## Conséquences
 
 **Positives :**
+
 - Une seule migration à exécuter lors des updates
 - Requêtes SQL cross-tenant possibles pour l'analytics SuperAdmin
 - Déploiement sur tout hébergeur MySQL/PostgreSQL standard
 
 **Négatives / risques :**
+
 - Un bug dans le scope peut exposer des données cross-tenant → couverture de tests obligatoire : chaque Feature test vérifie l'isolation avec deux tenants distincts
 - Les indexes doivent systématiquement inclure `organisation_id` en première colonne composite pour éviter les full scans
-- `document_sequences` et `super_admins` sont explicitement exclus du trait (voir `system-design.md` section 2)
+- `document_sequences`, `super_admins` et `plans` sont explicitement exclus du trait (voir `system-design.md` section 2)
 
 ## Règles d'application
 

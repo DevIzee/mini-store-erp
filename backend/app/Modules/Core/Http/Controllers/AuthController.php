@@ -49,7 +49,7 @@ class AuthController extends Controller
         $permissions = $user->role->permissions->pluck('name')->toArray();
 
         session([
-            'tenant_id'   => $user->organisation_id,
+            'tenant_id' => $user->organisation_id,
             'permissions' => $permissions,
         ]);
 
@@ -62,7 +62,7 @@ class AuthController extends Controller
         $user->loadMissing('warehouse');
 
         return response()->json([
-            'user'        => new UserResource($user),
+            'user' => new UserResource($user),
             'permissions' => $permissions,
         ]);
     }
@@ -90,7 +90,7 @@ class AuthController extends Controller
         $user = $request->user()->load('role', 'warehouse');
 
         return response()->json([
-            'user'        => new UserResource($user),
+            'user' => new UserResource($user),
             'permissions' => session('permissions', []),
         ]);
     }
