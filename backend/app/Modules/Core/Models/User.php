@@ -3,6 +3,8 @@
 namespace App\Modules\Core\Models;
 
 use App\Modules\Core\Traits\BelongsToTenant;
+use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -11,6 +13,7 @@ use Illuminate\Notifications\Notifiable;
 class User extends Authenticatable
 {
     use BelongsToTenant;
+    use HasFactory;
     use Notifiable;
     use SoftDeletes;
 
@@ -30,6 +33,14 @@ class User extends Authenticatable
         'is_active' => 'boolean',
         'password' => 'hashed',
     ];
+
+    /**
+     * Factory explicite : les modèles vivent sous App\Modules, hors convention Laravel.
+     */
+    protected static function newFactory(): UserFactory
+    {
+        return UserFactory::new();
+    }
 
     // ─── Relations ────────────────────────────────────────────────────────────
 

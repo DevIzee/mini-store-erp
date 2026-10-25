@@ -2,6 +2,8 @@
 
 namespace App\Modules\Core\Models;
 
+use Database\Factories\OrganisationFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,6 +12,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Organisation extends Model
 {
+    use HasFactory;
     // Pas de BelongsToTenant — c'est le tenant lui-même.
     use SoftDeletes;
 
@@ -39,9 +42,19 @@ class Organisation extends Model
         'sequence_padding' => 'integer',
     ];
 
+    /**
+     * Factory explicite : les modèles vivent sous App\Modules, hors convention Laravel.
+     */
+    protected static function newFactory(): OrganisationFactory
+    {
+        return OrganisationFactory::new();
+    }
+
     // ─── Relations ────────────────────────────────────────────────────────────
 
-    /** Abonnement courant : le plus récent parmi les abonnements actifs. */
+    /**
+     * Abonnement courant : le plus récent parmi les abonnements actifs.
+     */
     public function subscription(): HasOne
     {
         return $this->hasOne(Subscription::class)->ofMany(
@@ -50,7 +63,9 @@ class Organisation extends Model
         );
     }
 
-    /** Historique complet des abonnements (actifs, expirés, remplacés). */
+    /**
+     * Historique complet des abonnements (actifs, expirés, remplacés).
+     */
     public function subscriptions(): HasMany
     {
         return $this->hasMany(Subscription::class);
