@@ -3,7 +3,9 @@
 namespace App\Modules\Core\Models;
 
 use App\Modules\Core\Traits\BelongsToTenant;
+use Database\Factories\WarehouseFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,6 +14,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Warehouse extends Model
 {
     use BelongsToTenant;
+    use HasFactory;
     use SoftDeletes;
 
     protected $fillable = [
@@ -21,6 +24,12 @@ class Warehouse extends Model
     protected $casts = [
         'is_active' => 'boolean',
     ];
+
+    /** Factory explicite : les modèles vivent sous App\Modules, hors convention Laravel. */
+    protected static function newFactory(): WarehouseFactory
+    {
+        return WarehouseFactory::new();
+    }
 
     // ─── Relations ────────────────────────────────────────────────────────────
 
