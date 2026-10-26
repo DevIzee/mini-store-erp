@@ -75,9 +75,11 @@ Chaque classe, interface et méthode complexe a un **Docblock complet** (PHPDoc 
 {
   "success": false,
   "error": "CODE_ERREUR_MAJUSCULE",
-  "message": "Message clair en anglais (traduit en français côté front)."
+  "message": "Message localisé par le back (lang/{locale}/errors.php) selon la langue de l'utilisateur."
 }
 ```
+
+Le front s'appuie sur `error` (code stable), jamais sur le texte de `message`. Les erreurs de validation (`VALIDATION_ERROR`) ajoutent un champ `errors` (par champ). Langue résolue par le middleware `SetLocale` : `users.language`, sinon en-tête `Accept-Language`, sinon `en`.
 
 ### Format des réponses de succès API
 

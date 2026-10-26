@@ -1,6 +1,6 @@
-# Handoff — mini-store-erp (Sessions 3 à 5)
+# Handoff — mini-store-erp (Sessions 3 à 6)
 
-> Fusion des handoffs des Sessions 3 et 4 + travail de la Session 5. Un seul fichier : remplace `docs/handoff.md`.
+> Fusion des handoffs des Sessions 3 à 5 + travail de la Session 6. Un seul fichier : remplace `docs/handoff.md`.
 > Ne duplique pas `context.md`, `system-design.md` ni les ADR : ce fichier donne l'état exact, ce qui a changé et la suite. Le détail est dans les documents cités.
 
 ## 1. Contexte
@@ -10,9 +10,9 @@ Micro-ERP SaaS léger pour PME en Afrique de l'Ouest (Togo, UEMOA). Stack : Lara
 ## 2. Statut
 
 - Domaine clarifié et documenté. Conception faite : `system-design.md`, ADR-001 à 005, `PRODUCT.md`, `DESIGN.md`.
-- **Module Core (backend) : socle codé** — multi-tenancy, auth Sanctum, permissions, taxes, plans/abonnements/paiements, seeders. Auth vérifiée à la main (`route:list`), **aucun test automatique**.
-- Reste à faire, dans l'ordre : Batch 6 (tests Core), dettes techniques, controllers Core, module Plateforme (SuperAdmin), puis module Catalogue.
-- ⚠️ **Vérifier `git status` en premier** : les changements de la Session 5 (taxes, abonnements, déplacement de `Controllers`/`Requests` sous `Http/`, `adr/` → `docs/adr/`, `lang/`) ont été faits localement et peuvent ne pas être commités.
+- **Module Core (backend) : socle codé ET testé** — multi-tenancy, auth Sanctum, permissions, taxes, plans/abonnements/paiements, seeders. **10 tests verts** (`AuthTest` ×6, `TenantIsolationTest` ×4). **Batch 6 terminé.**
+- Reste à faire, dans l'ordre : dettes techniques (§7), controllers Core, module Plateforme (SuperAdmin), puis module Catalogue.
+- Synchronisation repo : les changements de la Session 5 ont été commités par le propriétaire au début de la Session 6. Vérifier `git status` au besoin.
 
 ## 3. Documents de référence
 
@@ -57,25 +57,32 @@ Détail dans `context.md`. À garder en tête :
 
 ## 5. État du code — module Core
 
-**Migrations** (`backend/database/migrations/`) : `…000009` plans, `…000010` organisations (porte `default_tax_id`), `…000011` subscriptions, `…000012` fiscal_years, `…000013` warehouses, `…000014` permissions, `…000015` roles, `…000016` super_admins, `…000017` users (+ password_reset_tokens, sessions), `…000018` role_permissions, `…000019` document_sequences, `…000020` tax_types, `…000021` taxes (ajoute `organisations.default_tax_id`), `…000022` payments. Plus cache, jobs et personal_access_tokens (Sanctum). Fichiers supprimés en Session 4 : `0001_01_01_000000_create_users_table.php` (remplacé par `…000017`) et `app/Models/User.php` (remplacé par `Core/Models/User.php`). `laravel/sanctum` est installé (`composer require`, publication, migration).
+**Migrations** (`backend/database/migrations/`) : `…000009` plans, `…000010` organisations (porte `default_tax_id`), `…000011` subscriptions, `…000012` fiscal_years, `…000013` warehouses, `…000014` permissions, `…000015` roles, `…000016` super_admins, `…000017` users (+ password_reset_tokens, sessions), `…000018` role_permissions, `…000019` document_sequences, `…000020` tax_types, `…000021` taxes (ajoute `organisations.default_tax_id`), `…000022` payments. Plus cache, jobs et personal_access_tokens (Sanctum). Fichiers supprimés en Session 4 : `0001_01_01_000000_create_users_table.php` (remplacé par `…000017`) et `app/Models/User.php` (remplacé par `Core/Models/User.php`). `laravel/sanctum` est installé.
 
 **`app/Modules/Core/`** :
-- `Models/` : DocumentSequence, FiscalYear, Organisation, Payment, Permission, Plan, Role, Subscription, SuperAdmin, Tax, TaxType, User, Warehouse
+- `Models/` : DocumentSequence, FiscalYear, Organisation, Payment, Permission, Plan, Role, Subscription, SuperAdmin, Tax, TaxType, User, Warehouse. **`HasFactory` + `newFactory()` explicite** sur Organisation, Role, Permission, User, Warehouse (les modèles vivent sous `App\Modules`, la détection auto de factory échoue).
 - `Traits/BelongsToTenant.php`
 - `Services/DocumentNumberingService.php`
 - `Http/Middleware/` : SetTenantContext, CheckFiscalYear
 - `Http/Controllers/AuthController.php`, `Http/Requests/LoginRequest.php`
 - `Resources/UserResource.php`
 - `routes.php` (stub vide) ; auth dans `routes/api.php` : `POST api/v1/auth/login`, `POST api/v1/auth/logout`, `GET api/v1/auth/me`
-- `bootstrap/app.php` (alias middleware, route api) ; `config/auth.php` (guard `super_admin`)
+- `bootstrap/app.php` (alias middleware, route api, **`statefulApi()`**) ; `config/auth.php` (guard `super_admin`)
+
+**Factories** (`database/factories/`) : `OrganisationFactory`, `RoleFactory`, `PermissionFactory`, `UserFactory` (réécrite en Session 6, rôle créé dans la même organisation), `WarehouseFactory`.
 
 **Seeders** (`database/seeders/`) : `DatabaseSeeder` appelle `PermissionSeeder` (49 permissions, groupe = préfixe du nom), `PlanSeeder` (Starter, Pro, Enterprise — prix d'exemple), `OrganisationSeeder` (organisation « Boutique Test », abonnement Pro mensuel actif + un paiement, entrepôt « Dépôt Principal », exercice fiscal courant, taxes `TVA 18%` par défaut et `TVA 0% (exonéré)`, 4 rôles avec permissions, 4 utilisateurs).
 
 **Langue** : `backend/lang/fr/permissions.php`, `backend/lang/en/permissions.php`. Langue par défaut de l'application : `en`.
 
-**Vérifié** : `php artisan migrate:fresh --seed` vert ; `route:list --path=auth` correct ; 49 permissions en base, `display_name` absent, 4 rôles actifs, abonnement `Pro` avec 1 paiement, 3 plans, `defaultTax` = `TVA 18%`.
+**Tests** (`backend/tests/Feature/Modules/Core/`, miroir de `app/Modules/` — ADR-004) — **10 verts** :
+- `AuthTest` : login valide (200, utilisateur + permissions, `tenant_id` en session) ; mauvais mot de passe → 422 ; utilisateur inactif → 422 ; logout (`assertGuest('web')`) ; `me` sans session → 401 ; `me` avec permissions de session.
+- `TenantIsolationTest` : ressource d'un autre tenant → **404** ; témoin même tenant → 200 ; liste filtrée par tenant ; `organisation_id` auto-rempli à la création. Utilise deux **routes sondes** (`api/v1/_probe/warehouses`) enregistrées dans `setUp()` avec la pile `api` + `auth:sanctum` + `set.tenant`, car Core n'a pas encore d'endpoint scopé. **À remplacer par un vrai endpoint** quand `WarehouseController` existera.
 
-**Tests** : aucun (seulement les `ExampleTest` de Laravel). Batch 6 jamais fait.
+**Bugs trouvés et corrigés en Session 6 (par les tests)** :
+1. `bootstrap/app.php` n'appelait pas `$middleware->statefulApi()` → pas de session sur `api/*` → login en 500 (`Session store not set on request`).
+2. `AuthController::logout()` appelait `Auth::logout()` : `auth:sanctum` rend la garde `sanctum` par défaut, qui n'a pas de `logout()` → 500. Corrigé : `Auth::guard('web')->logout()`.
+3. `UserFactory` pointait vers `App\Models\User` (supprimé en Session 4).
 
 ## 6. Utilisateurs de test
 
@@ -90,24 +97,26 @@ Mot de passe de test : voir `OrganisationSeeder` (non recopié ici).
 
 ## 7. Dettes techniques (dans l'ordre)
 
-1. **Batch 6 — tests Core, en premier** : `AuthTest` (login valide → 200 + session + permissions ; login invalide → 422 ; utilisateur inactif → 422 ; logout détruit la session ; `me` renvoie utilisateur + permissions) et `TenantIsolationTest` (deux organisations, ressource de A inaccessible depuis B → 404).
-2. **Format de réponse API** : `{ success, data, meta }` partout (`AuthController` renvoie encore `{ user, permissions }`), y compris les réponses JSON des middleware.
-3. **i18n** : messages écrits en dur dans `AuthController`, `SetTenantContext`, `CheckFiscalYear` et `LoginRequest` → `lang/fr/auth.php` et `lang/en/auth.php`.
-4. **Limitation de débit** sur les routes d'authentification (login surtout).
-5. **SuperAdmin** : `SuperAdminSeeder` (identifiants depuis `.env`, jamais en dur), route `POST api/v1/super/auth/login`, middleware de liste blanche d'adresses IP (`.env`). Prévus par l'ADR-002, non codés.
-6. **`CreateOrganisationAction`** (Core) : reprend ce que fait `OrganisationSeeder` (4 rôles et permissions, taxes par défaut et `default_tax_id`, exercice fiscal, abonnement) ; le seeder doit l'appeler.
-7. **`AssignPlanAction`** : crée le nouvel abonnement, passe l'ancien à `replaced`, garantit un seul actif (transaction + verrou), avec test. Prévoir le passage automatique à `expired`.
-8. **ADR-006 à écrire** (`/engineering:architecture`) : plans, abonnements, paiements (structure décidée en Session 5, aucun ADR ne la couvre).
-9. **README** : remplacer « inventaires » par « réconciliation de stock ».
-10. **Tables d'audit** (`activity_logs`, `sales_logs`, `permission_logs`, `access_logs`) : non créées. `AuthController` devra écrire `access_logs` (connexion, déconnexion, échec, session expirée).
+> Batch 6 (tests Core : `AuthTest`, `TenantIsolationTest`) : **fait** en Session 6.
+
+1. **Format de réponse API** : `{ success, data, meta }` partout (`AuthController` renvoie encore `{ user, permissions }`), y compris les réponses JSON des middleware et les erreurs de validation. Les assertions d'`AuthTest` devront suivre (`user.id` → `data.user.id`…).
+2. **i18n** : messages écrits en dur dans `AuthController`, `SetTenantContext`, `CheckFiscalYear` et `LoginRequest` → `lang/fr/auth.php` et `lang/en/auth.php`. Touche les mêmes lignes que la dette 1 : à envisager dans le même batch.
+3. **Limitation de débit** sur les routes d'authentification (login surtout).
+4. **CORS et domaines Sanctum** (ADR-002) : `config/cors.php` absent du repo, `.env.example` sans `SANCTUM_STATEFUL_DOMAINS` ni `SESSION_DOMAIN`. Les tests passent grâce au défaut `localhost` de Sanctum. À configurer avant tout déploiement ; vérifier la doc officielle Laravel/Sanctum (versions actuelles) avant de coder.
+5. **Couverture Core restante** : `SetTenantContext` (session absente → 401 `SESSION_EXPIRED`), `CheckFiscalYear` (aucun exercice ouvert → 422 `FISCAL_YEAR_CLOSED`), `DocumentNumberingService` (format, incrément, séquence par exercice, ligne de séquence créée à la première utilisation), `User::hasPermission/canManage/canDeleteOwnedBy`.
+6. **SuperAdmin** : `SuperAdminSeeder` (identifiants depuis `.env`, jamais en dur), route `POST api/v1/super/auth/login`, middleware de liste blanche d'adresses IP (`.env`). Prévus par l'ADR-002, non codés.
+7. **`CreateOrganisationAction`** (Core) : reprend ce que fait `OrganisationSeeder` (4 rôles et permissions, taxes par défaut et `default_tax_id`, exercice fiscal, abonnement) ; le seeder doit l'appeler.
+8. **`AssignPlanAction`** : crée le nouvel abonnement, passe l'ancien à `replaced`, garantit un seul actif (transaction + verrou), avec test. Prévoir le passage automatique à `expired`.
+9. **ADR-006 à écrire** (`/engineering:architecture`) : plans, abonnements, paiements (structure décidée en Session 5, aucun ADR ne la couvre).
+10. **README** : racine → remplacer « inventaires » par « réconciliation de stock » ; `backend/README.md` → arborescence périmée (`app/Http/Controllers`, `app/Models`) au lieu de `app/Modules/`.
+11. **Tables d'audit** (`activity_logs`, `sales_logs`, `permission_logs`, `access_logs`) : non créées. `AuthController` devra écrire `access_logs` (connexion, déconnexion, échec, session expirée).
 
 ## 8. Prochaine étape
 
-1. Batch 6 (tests), sans demander de confirmation (déjà validé).
-2. Dettes 2 à 4.
-3. Controllers Core : `OrganisationController` (show, update), `WarehouseController` (CRUD), `UserController` (CRUD + activation), `RoleController` (index, show, update des permissions), `FiscalYearController` (CRUD + ouvrir/fermer), `TaxController` + `TaxTypeController`. Mettre à jour `Core/routes.php`.
-4. Module Plateforme (SuperAdmin) : plans, attribution, paiements, organisations et leurs Admins (dettes 5 à 8).
-5. Module Catalogue : premier module métier, dépend d'un Core complet et testé.
+1. Dettes 1 et 2 (format de réponse API + i18n des messages), de préférence avant d'écrire d'autres tests, pour qu'ils ciblent le format final. Puis dettes 3 à 5.
+2. Controllers Core : `OrganisationController` (show, update), `WarehouseController` (CRUD), `UserController` (CRUD + activation), `RoleController` (index, show, update des permissions), `FiscalYearController` (CRUD + ouvrir/fermer), `TaxController` + `TaxTypeController`. Mettre à jour `Core/routes.php`, remplacer les routes sondes de `TenantIsolationTest`.
+3. Module Plateforme (SuperAdmin) : plans, attribution, paiements, organisations et leurs Admins (dettes 6 à 9).
+4. Module Catalogue : premier module métier, dépend d'un Core complet et testé.
 
 ## 9. Règles à respecter au codage
 
@@ -120,13 +129,18 @@ Mot de passe de test : voir `OrganisationSeeder` (non recopié ici).
 - **Bon de livraison** : `CreateDeliveryNoteAction` à la demande, un par vente.
 - **Traçabilité** : `Activity_Log` pour les changements de prix et les suppressions de proforma ; `Permission_Log` pour les changements de rôle ou de permissions ; `Access_Log` pour les connexions.
 - **i18n** : aucune chaîne visible en dur ; tout passe par `lang/fr` et `lang/en`.
+- **Tests API stateful (acquis Session 6)** :
+  - Envoyer l'en-tête `Referer: http://localhost` : Sanctum n'active la session que pour un domaine « stateful ».
+  - Dans un test de logout, utiliser `assertGuest('web')` : la garde `sanctum` met l'utilisateur en cache pendant la requête.
+  - Avec `actingAs()` + `withSession(['tenant_id' => …])`, créer les données du test **avant** la requête (le contexte tenant est lié par la requête).
+  - Dans le contrôleur, ne jamais utiliser la garde par défaut pour des opérations de session : sous `auth:sanctum` elle vaut `sanctum`. Utiliser `Auth::guard('web')`.
+  - Mots de passe : le cast `hashed` du modèle `User` hache la valeur passée à `create()` ; ne pas pré-hacher.
 
 ## 10. Points ouverts (non bloquants)
 
 - Article désactivé avec du stock restant : autoriser sorties et réconciliation pour le vider (avis : oui) — à trancher au module Stock.
 - Transfert entre warehouses touchant le warehouse d'un utilisateur limité : quelle visibilité ? — à trancher au module Stock.
 - Quand la valeur par défaut de `roles.is_active` passera en v2, écrire les règles (pas de désactivation tant que des utilisateurs actifs ont le rôle ; jamais l'Admin).
-
 - Module propriétaire des tables d'audit : `system-design.md` les range sous « Audit », mais l'ADR-004 n'a pas de module Audit (8 modules). Proposition : les placer dans Core, qui écrit déjà les connexions, rôles et utilisateurs — à trancher.
 
 ## 11. Prévu pour la v2
@@ -139,7 +153,7 @@ Détail dans `docs/adr/`. Multi-tenancy : base partagée + `BelongsToTenant`. Au
 
 ## 13. Skills suggérés
 
-- `tdd` et `engineering:testing-strategy` — Batch 6 et tests d'élévation de privilèges.
+- `tdd` et `engineering:testing-strategy` — tests de chaque nouveau batch et tests d'élévation de privilèges.
 - `engineering:code-review` — après chaque batch.
 - `engineering:architecture` — ADR-006 (abonnements).
 - `engineering:debug` — si des tests échouent.
@@ -147,12 +161,13 @@ Détail dans `docs/adr/`. Multi-tenancy : base partagée + `BelongsToTenant`. Au
 
 ## 14. Instructions pour l'agent suivant
 
-1. Lire `docs/context.md`, puis `docs/system-design.md`, `docs/adr/` et ce fichier. Vérifier `git status` (voir section 2).
-2. Lire `docs/agent_instructions.md` : méthodologie stricte. La Règle d'Or (Quoi / Pourquoi / Avantages / Futur + validation explicite avant tout code) s'applique, sauf le Batch 6, déjà validé.
+1. Lire `docs/context.md`, puis `docs/system-design.md`, `docs/adr/` et ce fichier. Vérifier `git status`.
+2. Lire `docs/agent_instructions.md` : méthodologie stricte. La Règle d'Or (Quoi / Pourquoi / Avantages / Futur + validation explicite avant tout code) s'applique à chaque nouveau batch.
 3. Ne jamais utiliser : `Article` (dans le code, l'API et les identifiants — l'interface française dit « article »), `StockAdjustment`, `Inventory`, `Client`, `Order`, `Product`.
 4. Utiliser : `Item`, `StockReconciliation`, `StockEntry`, `Customer`, `Sale` / `Proforma`.
 5. Ne jamais modifier `context.md` en autonomie : proposer un texte au propriétaire.
-6. Méthode de collaboration validée : petits lots (le propriétaire est sur un plan gratuit), une décision à la fois, toujours donner le fichier, l'emplacement (ligne ou contenu) et le bloc exact à coller, et **redemander la version actuelle d'un fichier avant de le modifier**. Réponses brèves ; questions de clarification avant les réponses détaillées.
-7. Après toute modification de permissions, relancer la comparaison `context.md` / ADR-003 / seeders.
-8. Piège connu : le formateur Markdown du propriétaire remplace parfois des `_` par des `*` dans les `.md` (ex. `Lead\*Operator`). Corrections cosmétiques laissées de côté volontairement ; ajouter `docs/` à `.prettierignore` les éviterait.
-9. Déclencher `/handoff` en fin de session, fin de module, ou vers 75 % du contexte, sans attendre que le propriétaire le demande.
+6. Méthode de collaboration validée : petits lots (le propriétaire est sur un plan gratuit), une décision à la fois, toujours donner le fichier, l'emplacement (ligne ou contenu) et le bloc exact à coller, et **redemander la version actuelle d'un fichier avant de le modifier** (sauf s'il a été collé dans la conversation en cours). Réponses brèves ; questions de clarification avant les réponses détaillées.
+7. Méthode de test validée en Session 6 : une tranche verticale à la fois (RED → GREEN). Le propriétaire exécute `php artisan test --filter=…` et colle la sortie ; ne jamais affirmer qu'un test passe sans cette sortie.
+8. Après toute modification de permissions, relancer la comparaison `context.md` / ADR-003 / seeders.
+9. Piège connu : le formateur Markdown du propriétaire remplace parfois des `_` par des `*` dans les `.md` (ex. `Lead\*Operator`). Corrections cosmétiques laissées de côté volontairement ; ajouter `docs/` à `.prettierignore` les éviterait.
+10. Déclencher `/handoff` en fin de session, fin de module, ou vers 75 % du contexte, sans attendre que le propriétaire le demande.
