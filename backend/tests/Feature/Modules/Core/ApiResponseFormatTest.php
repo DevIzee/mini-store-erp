@@ -4,6 +4,7 @@ namespace Tests\Feature\Modules\Core;
 
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Route;
 use RuntimeException;
 use Tests\TestCase;
@@ -11,6 +12,17 @@ use Tests\TestCase;
 class ApiResponseFormatTest extends TestCase
 {
     use RefreshDatabase;
+
+    /**
+     * Langue par défaut fixée explicitement : les messages sont comparés en littéral
+     * et ne doivent pas dépendre de l'APP_LOCALE du .env local.
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['app.locale' => 'en']);
+    }
 
     /**
      * Requête non authentifiée : enveloppe d'erreur unifiée, code stable `UNAUTHENTICATED`.
@@ -120,6 +132,61 @@ class ApiResponseFormatTest extends TestCase
                 'success' => false,
                 'error' => 'INTERNAL_ERROR',
                 'message' => 'An unexpected error occurred.',
+            ]);
+    }
+
+    /**
+     * Mauvais verbe HTTP sur une route existante : enveloppe d'erreur, code `METHOD_NOT_ALLOWED`,
+     * et l'en-tête Allow est conservé.
+     */
+    public function test_methode_non_autorisee_retourne_l_enveloppe_et_conserve_allow(): void
+    {
+        Route::middleware('api')->get('api/v1/_probe/get-only', fn () => response()->json(['ok' => true]));
+
+        $this->postJson('/api/v1/_probe/get-only')
+            ->assertStatus(405)
+            ->assertHeader('Allow')
+            ->assertExactJson([
+                'success' => false,
+                'error' => 'METHOD_NOT_ALLOWED',
+                'message' => 'Method not allowed.',
+            ]);
+    }
+
+    /**
+     * Jeton CSRF absent ou expiré : code `CSRF_TOKEN_MISMATCH`, que le front reconnaît pour
+     * rappeler /sanctum/csrf-cookie puis rejouer la requête. TokenMismatchException est convertie
+     * en HttpException 419 par Laravel ; le CSRF étant ignoré en test, on la lève à la main.
+     */
+    public function test_jeton_csrf_invalide_retourne_l_enveloppe_csrf_token_mismatch(): void
+    {
+        Route::middleware('api')->get('api/v1/_probe/csrf', fn () => throw new TokenMismatchException);
+
+        $this->getJson('/api/v1/_probe/csrf')
+            ->assertStatus(419)
+            ->assertExactJson([
+                'success' => false,
+                'error' => 'CSRF_TOKEN_MISMATCH',
+                'message' => 'Security token missing or expired. Please try again.',
+            ]);
+    }
+
+    /**
+     * Application en maintenance : code `SERVICE_UNAVAILABLE`, Retry-After conservé.
+     * abort(503) produit la même HttpException que le mode maintenance.
+     */
+    public function test_service_indisponible_retourne_l_enveloppe_et_conserve_retry_after(): void
+    {
+        Route::middleware('api')
+            ->get('api/v1/_probe/maintenance', fn () => abort(503, '', ['Retry-After' => '60']));
+
+        $this->getJson('/api/v1/_probe/maintenance')
+            ->assertStatus(503)
+            ->assertHeader('Retry-After', '60')
+            ->assertExactJson([
+                'success' => false,
+                'error' => 'SERVICE_UNAVAILABLE',
+                'message' => 'Service temporarily unavailable. Please try again shortly.',
             ]);
     }
 }

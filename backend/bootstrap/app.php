@@ -74,24 +74,30 @@ return Application::configure(basePath: dirname(__DIR__))
                 }
             });
 
-            // 403 et 429 : aiguillage par statut (policies, abort(403), throttle). Les en-têtes de
-            // l'exception sont conservés (Retry-After). Autres statuts : rendu par défaut de Laravel.
+            // Statuts HTTP à enveloppe unifiée : 403 (policies, abort), 405, 419 (CSRF), 429 (throttle),
+            // 503 (maintenance). Les en-têtes de l'exception sont conservés (Allow, Retry-After).
+            // Autres statuts : rendu par défaut de Laravel.
             $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
                 if (! $request->is('api/*')) {
                     return null;
                 }
 
-                return match ($e->getStatusCode()) {
-                    403 => ApiResponse::error('FORBIDDEN', 'errors.forbidden', 403, null, $e->getHeaders()),
-                    429 => ApiResponse::error(
-                        'TOO_MANY_REQUESTS',
-                        'errors.too_many_requests',
-                        429,
-                        null,
-                        $e->getHeaders(),
-                    ),
-                    default => null,
-                };
+                $status = $e->getStatusCode();
+                $errors = [
+                    403 => ['FORBIDDEN', 'errors.forbidden'],
+                    405 => ['METHOD_NOT_ALLOWED', 'errors.method_not_allowed'],
+                    419 => ['CSRF_TOKEN_MISMATCH', 'errors.csrf_token_mismatch'],
+                    429 => ['TOO_MANY_REQUESTS', 'errors.too_many_requests'],
+                    503 => ['SERVICE_UNAVAILABLE', 'errors.service_unavailable'],
+                ];
+
+                if (! isset($errors[$status])) {
+                    return null;
+                }
+
+                [$code, $messageKey] = $errors[$status];
+
+                return ApiResponse::error($code, $messageKey, $status, null, $e->getHeaders());
             });
 
             // 500 : filet pour toute exception non gérée. Aucun détail technique renvoyé au client ;
