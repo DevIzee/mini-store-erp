@@ -3,7 +3,6 @@
 namespace Tests\Feature\Modules\Core;
 
 use App\Modules\Core\Models\Organisation;
-use App\Modules\Core\Models\User;
 use App\Modules\Core\Models\Warehouse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
@@ -34,20 +33,6 @@ class TenantIsolationTest extends TestCase
     }
 
     /**
-     * Simule la SPA connectée en tant qu'utilisateur de $org (tenant_id en session, ADR-002).
-     * À appeler APRÈS la création des données du test : la requête lie le tenant à l'application.
-     */
-    private function asUserOf(Organisation $org): static
-    {
-        $user = User::factory()->create(['organisation_id' => $org->id]);
-
-        /** @var User $user */
-        return $this->actingAs($user)
-            ->withSession(['tenant_id' => $org->id])
-            ->withHeaders(['Referer' => 'http://localhost']);
-    }
-
-    /**
      * Une ressource d'un autre tenant est invisible : 404, jamais 403 (qui confirmerait son existence).
      */
     public function test_ressource_d_un_autre_tenant_retourne_404(): void
@@ -58,7 +43,8 @@ class TenantIsolationTest extends TestCase
 
         $this->asUserOf($orgB)
             ->getJson("/api/v1/_probe/warehouses/{$warehouseA->id}")
-            ->assertNotFound();
+            ->assertNotFound()
+            ->assertJsonPath('error', 'NOT_FOUND');
     }
 
     /**

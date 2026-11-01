@@ -3,7 +3,9 @@
 namespace App\Modules\Core\Models;
 
 use App\Modules\Core\Traits\BelongsToTenant;
+use Database\Factories\FiscalYearFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class FiscalYear extends Model
 {
     use BelongsToTenant;
+    use HasFactory;
 
     protected $fillable = [
         'organisation_id', 'name', 'starts_at', 'ends_at', 'status',
@@ -20,6 +23,12 @@ class FiscalYear extends Model
         'starts_at' => 'date',
         'ends_at' => 'date',
     ];
+
+    /** Factory explicite : les modèles vivent sous App\Modules, hors convention Laravel. */
+    protected static function newFactory(): FiscalYearFactory
+    {
+        return FiscalYearFactory::new();
+    }
 
     // ─── Relations ────────────────────────────────────────────────────────────
 

@@ -86,6 +86,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Supported API Locales
+    |--------------------------------------------------------------------------
+    |
+    | Langues de l'API (dossiers lang/{locale}), utilisées par le middleware
+    | SetLocale : users.language, puis Accept-Language, puis APP_LOCALE.
+    |
+    */
+
+    'supported_locales' => ['en', 'fr'],
+
+    /*
+    |--------------------------------------------------------------------------
     | Encryption Key
     |--------------------------------------------------------------------------
     |

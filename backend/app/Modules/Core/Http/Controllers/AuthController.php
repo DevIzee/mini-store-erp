@@ -4,6 +4,7 @@ namespace App\Modules\Core\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Core\Http\Requests\LoginRequest;
+use App\Modules\Core\Http\Responses\ApiResponse;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Resources\UserResource;
 use Illuminate\Http\JsonResponse;
@@ -16,6 +17,11 @@ class AuthController extends Controller
 {
     /**
      * Authentifie l'utilisateur par email ou téléphone.
+     *
+     * Entrées : `login` (email ou téléphone) et `password` (validés par LoginRequest).
+     * Sortie : 200 `{ success, data: { user, permissions } }`.
+     * Erreurs : 422 VALIDATION_ERROR (champs manquants, identifiants incorrects, compte inactif —
+     * même message pour ne pas révéler l'existence du compte).
      *
      * Flux :
      * 1. Trouver l'utilisateur sans BelongsToTenant (tenant_id inconnu)
@@ -38,7 +44,7 @@ class AuthController extends Controller
 
         if (! $user || ! Hash::check($request->password, $user->password)) {
             throw ValidationException::withMessages([
-                'login' => ['Identifiants incorrects.'],
+                'login' => [__('auth.invalid_credentials')],
             ]);
         }
 
@@ -61,7 +67,7 @@ class AuthController extends Controller
 
         $user->loadMissing('warehouse');
 
-        return response()->json([
+        return ApiResponse::success([
             'user' => new UserResource($user),
             'permissions' => $permissions,
         ]);
@@ -69,6 +75,9 @@ class AuthController extends Controller
 
     /**
      * Déconnecte l'utilisateur et invalide la session.
+     *
+     * Entrées : aucune (session). Sortie : 200 `{ success, data: null }`.
+     * Erreurs : 401 UNAUTHENTICATED (route protégée par auth:sanctum).
      */
     public function logout(Request $request): JsonResponse
     {
@@ -79,19 +88,22 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return response()->json(['message' => 'Déconnecté avec succès.']);
+        return ApiResponse::success();
     }
 
     /**
      * Retourne l'utilisateur authentifié avec son rôle, warehouse et permissions.
      * Utilisé par le frontend au démarrage pour restaurer l'état de la session.
+     *
+     * Entrées : aucune (session). Sortie : 200 `{ success, data: { user, permissions } }`.
+     * Erreurs : 401 UNAUTHENTICATED.
      */
     public function me(Request $request): JsonResponse
     {
         /** @var User $user */
         $user = $request->user()->load('role', 'warehouse');
 
-        return response()->json([
+        return ApiResponse::success([
             'user' => new UserResource($user),
             'permissions' => session('permissions', []),
         ]);

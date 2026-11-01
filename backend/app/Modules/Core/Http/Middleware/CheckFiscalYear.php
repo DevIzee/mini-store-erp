@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\Http\Middleware;
 
+use App\Modules\Core\Http\Responses\ApiResponse;
 use App\Modules\Core\Models\FiscalYear;
 use Closure;
 use Illuminate\Http\Request;
@@ -16,6 +17,8 @@ class CheckFiscalYear
      *                purchase_orders, invoices.
      * NON appliqué sur : catalogue, tiers, utilisateurs, paramètres.
      *
+     *      * Erreurs : 422 FISCAL_YEAR_CLOSED si aucun exercice n'est ouvert.
+     *
      * Injecte current_fiscal_year_id dans la requête pour éviter
      * une seconde requête DB dans le controller.
      */
@@ -26,10 +29,7 @@ class CheckFiscalYear
             ->first();
 
         if ($fiscalYear === null) {
-            return response()->json([
-                'message' => 'Aucun exercice fiscal ouvert. Créez ou ouvrez un exercice avant de continuer.',
-                'code' => 'FISCAL_YEAR_CLOSED',
-            ], 422);
+            return ApiResponse::error('FISCAL_YEAR_CLOSED', 'errors.fiscal_year_closed', 422);
         }
 
         // Disponible via $request->current_fiscal_year_id dans les controllers
