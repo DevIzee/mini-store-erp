@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Organisation extends Model
 {
     use HasFactory;
+
     // Pas de BelongsToTenant — c'est le tenant lui-même.
     use SoftDeletes;
 

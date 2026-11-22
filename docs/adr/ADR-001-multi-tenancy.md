@@ -42,7 +42,7 @@ protected static function booted(): void
 
 **Database-per-tenant :** coût opérationnel prohibitif pour des PME africaines qui paient un abonnement faible. Les migrations deviendraient ingérables (N bases × N migrations).
 
-**Schema-per-tenant (PostgreSQL) :** nécessite PostgreSQL exclusivement. Le projet supporte MySQL et PostgreSQL — ce pattern crée une dépendance inutile.
+**Schema-per-tenant (PostgreSQL) :** nécessite PostgreSQL exclusivement. Le projet cible MySQL (développement et production) : ce pattern créerait une dépendance inutile.
 
 ## Conséquences
 
@@ -50,7 +50,7 @@ protected static function booted(): void
 
 - Une seule migration à exécuter lors des updates
 - Requêtes SQL cross-tenant possibles pour l'analytics SuperAdmin
-- Déploiement sur tout hébergeur MySQL/PostgreSQL standard
+- Déploiement sur tout hébergeur MySQL standard
 
 **Négatives / risques :**
 

@@ -34,11 +34,11 @@ La table `jobs` est déjà créée par la migration Laravel par défaut (`0001_0
 
 ### Jobs planifiés
 
-| Job | Déclencheur | Priorité queue |
-|---|---|---|
-| `ProcessImportJob` | Upload CSV → `ImportExportController` | `imports` |
-| `CheckLowStockJob` | Après création d'une `Sale` | `default` |
-| `ExportJob` | Demande d'export → `ImportExportController` | `exports` |
+| Job                | Déclencheur                                 | Priorité queue |
+| ------------------ | ------------------------------------------- | -------------- |
+| `ProcessImportJob` | Upload CSV → `ImportExportController`       | `imports`      |
+| `CheckLowStockJob` | Après création d'une `Sale`                 | `default`      |
+| `ExportJob`        | Demande d'export → `ImportExportController` | `exports`      |
 
 ### Retry & timeout
 
@@ -65,7 +65,7 @@ Aucun changement de code applicatif requis — uniquement config `.env` + déplo
 
 ## Alternatives écartées
 
-**Redis dès la v1 :** Redis est indisponible sur les hébergements partagés bas de gamme ciblés (Togo, UEMOA). La database queue fonctionne avec n'importe quel hébergement MySQL/SQLite. L'ajout de Redis en v2 est trivial.
+**Redis dès la v1 :** Redis est indisponible sur les hébergements partagés bas de gamme ciblés (Togo, UEMOA). La database queue fonctionne avec n'importe quel hébergement MySQL. L'ajout de Redis en v2 est trivial.
 
 **Sync driver :** Exécuter les jobs synchroniquement bloquerait la réponse HTTP lors d'un import de 5000 lignes. Inacceptable UX.
 
@@ -74,11 +74,13 @@ Aucun changement de code applicatif requis — uniquement config `.env` + déplo
 ## Conséquences
 
 **Positives :**
+
 - Zéro infrastructure additionnelle en v1 — fonctionne avec la même DB que l'application
 - `failed_jobs` table incluse → les imports échoués sont tracés, relançables via `artisan queue:retry`
 - Migration Redis transparente si besoin
 
 **Négatives / risques :**
+
 - La database queue dégrade légèrement les performances DB sous forte charge (polling toutes les secondes)
 - Long-polling bloquant si `php artisan queue:work` et non `queue:listen` — utiliser `queue:listen` en dev, `queue:work --daemon` en prod avec Supervisor
 - Attention aux imports volumineux (>50k lignes) : chunker par lots de 500 dans `ProcessImportJob`

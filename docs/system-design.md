@@ -11,11 +11,12 @@
 Core ──────────────────────────────────────────────────────────────────────┐
 │  Organisation, User, Role, Permission, Warehouse, Tax, TaxType           │
 │  FiscalYear, DocumentSequence, SuperAdmin, Plan, Subscription, Payment   │
+│  Currency, DocumentTemplate, DocumentLayout                              │
 └──► Catalogue ──────────────────────────────────────────────────────────┐ │
      │  Item, Item_Group, UnitOfMeasure, Item_Stock                      │ │
      └──► Ventes ───────────────────────────────────────────────────────┐│ │
-          │  Sale, SaleLine, Proforma, ProformaLine, Invoice,           ││ │
-          │  DeliveryNote                                                ││ │
+          │  Sale, SaleLine, Proforma, ProformaLine,           ││ │
+          │  SaleTaxTotal, ProformaTaxTotal, DeliveryNote                                                ││ │
           └──► Analytics (read-only — pas de tables propres)            ││ │
      └──► Stock ────────────────────────────────────────────────────────┤│ │
           │  StockEntry, StockEntryLine,                                 ││ │
@@ -40,19 +41,19 @@ Audit ─── reçoit des événements de tous les modules
 
 Toutes les tables ci-dessous ont une colonne `organisation_id BIGINT NOT NULL` et sont scoped automatiquement via le trait `BelongsToTenant`.
 
-| Module       | Tables scopées                                                                                    |
-| ------------ | ------------------------------------------------------------------------------------------------- |
-| Core         | `subscriptions`, `payments`, `fiscal_years`, `warehouses`, `roles`, `users`, `tax_types`, `taxes` |
-| Catalogue    | `item_groups`, `unit_of_measures`, `items`, `item_stocks`                                         |
-| Tiers        | `customers`, `suppliers`                                                                          |
-| Ventes       | `proformas`, `proforma_lines`_, `sales`, `sale_lines`_, `invoices`, `delivery_notes`              |
-| Achats       | `purchase_orders`, `purchase_order_lines`\*                                                       |
-| Stock        | `stock_entries`, `stock_entry_lines`_, `stock_reconciliations`, `stock_reconciliation_lines`_     |
-| Audit        | `activity_logs`, `sales_logs`, `permission_logs`, `access_logs`                                   |
-| ImportExport | `import_jobs`                                                                                     |
-| Alerts       | `stock_alerts`                                                                                    |
+| Module       | Tables scopées                                                                                                         |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Core         | `subscriptions`, `payments`, `fiscal_years`, `warehouses`, `roles`, `users`, `tax_types`, `taxes`, `document_layouts`  |
+| Catalogue    | `item_groups`, `unit_of_measures`, `items`, `item_stocks`                                                              |
+| Tiers        | `customers`, `suppliers`                                                                                               |
+| Ventes       | `proformas`, `proforma_lines`_, `sales`, `sale_lines`_, `proforma_tax_totals`\*, `sale_tax_totals`\*, `delivery_notes` |
+| Achats       | `purchase_orders`, `purchase_order_lines`\*                                                                            |
+| Stock        | `stock_entries`, `stock_entry_lines`_, `stock_reconciliations`, `stock_reconciliation_lines`_                          |
+| Audit        | `activity_logs`, `sales_logs`, `permission_logs`, `access_logs`                                                        |
+| ImportExport | `import_jobs`                                                                                                          |
+| Alerts       | `stock_alerts`                                                                                                         |
 
-\* Les tables `_lines` héritent de l'isolation via FK → header scopé. Elles n'ont pas de `organisation_id` propre pour éviter la redondance, mais leur accès passe toujours par le header parent.
+\* Les tables `_lines` et `_tax_totals` héritent de l'isolation via FK → header scopé. Elles n'ont pas de `organisation_id` propre pour éviter la redondance, mais leur accès passe toujours par le header parent.
 
 **Tables SANS `BelongsToTenant` :**
 
@@ -63,6 +64,8 @@ Toutes les tables ci-dessous ont une colonne `organisation_id BIGINT NOT NULL` e
 | `document_sequences` | Scoped par `organisation_id` mais pas de trait ORM — accès uniquement via `DocumentNumberingService` avec `lockForUpdate()` |
 | `super_admins`       | Couche developer, hors système tenant                                                                                       |
 | `plans`              | Catalogue global de la plateforme, géré par le SuperAdmin                                                                   |
+| `currencies`         | Catalogue global des devises, géré par le SuperAdmin                                                                        |
+| `document_templates` | Catalogue global des modèles d'impression, géré par le SuperAdmin                                                           |
 
 ---
 
@@ -93,18 +96,18 @@ address                 TEXT           NULLABLE
 po_box                  VARCHAR(50)    NULLABLE
 phone                   VARCHAR(50)    NULLABLE
 email                   VARCHAR(255)   NULLABLE
-logo                    VARCHAR(500)   NULLABLE   -- chemin storage
-currency_code           VARCHAR(3)     NOT NULL   DEFAULT 'XOF'
+logo_header_path        VARCHAR(500)   NULLABLE   -- logo d'en-tête (envoi de fichier, stockage privé)
+logo_footer_path        VARCHAR(500)   NULLABLE   -- logo de pied de page (envoi de fichier, stockage privé)
+currency_code           VARCHAR(3)     NOT NULL   DEFAULT 'XOF'     FK → currencies
 timezone                VARCHAR(100)   NOT NULL   DEFAULT 'Africa/Abidjan'
 language                VARCHAR(10)    NOT NULL   DEFAULT 'fr'
 fiscal_year_start       DATE           NOT NULL   -- date de début (jour+mois utilisés)
 fiscal_year_mode        VARCHAR(10)    NOT NULL   DEFAULT 'simple'    -- 'simple' | 'managed'
 numbering_strategy      VARCHAR(20)    NOT NULL   DEFAULT 'yearly_reset' -- 'yearly_reset' | 'continuous'
-doc_prefix_sale         VARCHAR(10)    NOT NULL   DEFAULT 'FAC'
-doc_prefix_proforma     VARCHAR(10)    NOT NULL   DEFAULT 'PRO'
-doc_prefix_delivery     VARCHAR(10)    NOT NULL   DEFAULT 'BL'
-doc_prefix_purchase     VARCHAR(10)    NOT NULL   DEFAULT 'BC'
-sequence_padding        TINYINT        NOT NULL   DEFAULT 6
+doc_prefix_purchase     VARCHAR(10)    NOT NULL   DEFAULT 'BC'   -- préfixe du bon de commande (série par organisation)
+doc_year_format         TINYINT        NOT NULL   DEFAULT 4      -- année dans le numéro : 2 | 4 chiffres
+doc_counter_width       TINYINT        NOT NULL   DEFAULT 6      -- largeur du compteur : 4 à 8
+max_line_discount_percent DECIMAL(5,2) NOT NULL   DEFAULT 0      -- plafond de remise par ligne (0 = remises désactivées)
 default_tax_id          BIGINT         NULLABLE   FK → taxes [SET NULL]  -- taxe par défaut (non supprimable, non désactivable)
 low_stock_threshold_mode VARCHAR(10)   NOT NULL   DEFAULT 'global'    -- 'global' | 'per_item'
 low_stock_threshold     DECIMAL(15,4)  NULLABLE   -- utilisé si mode = global
@@ -113,7 +116,6 @@ thermal_print_logo      BOOLEAN        NOT NULL   DEFAULT TRUE
 import_export_enabled   BOOLEAN        NOT NULL   DEFAULT TRUE
 document_header         JSON           NULLABLE   -- logo, identité, adresse pour impression
 document_footer         JSON           NULLABLE   -- mentions légales, RIB, slogan
-template_name           VARCHAR(50)    NOT NULL   DEFAULT 'default'
 created_at              TIMESTAMP
 updated_at              TIMESTAMP
 deleted_at              TIMESTAMP      NULLABLE   [soft]
@@ -204,15 +206,68 @@ UNIQUE (organisation_id, name)
 #### `document_sequences`
 
 ```
+id                      BIGINT PK
 organisation_id         BIGINT         NOT NULL   FK → organisations
 document_type           VARCHAR(50)    NOT NULL   -- 'sale' | 'proforma' | 'delivery_note' | 'purchase_order'
-fiscal_year_id          BIGINT         NOT NULL   FK → fiscal_years
+scope_id                BIGINT         NOT NULL   DEFAULT 0   -- id de l'entrepôt ; 0 = niveau organisation (bon de commande)
+year                    SMALLINT       NOT NULL   -- année civile (fuseau de l'organisation)
+prefix                  VARCHAR(10)    NOT NULL   -- copie figée à la création de la série
+year_format             TINYINT        NOT NULL   -- 2 | 4, copie figée
+counter_width           TINYINT        NOT NULL   -- 4 à 8, copie figée
 last_value              BIGINT         NOT NULL   DEFAULT 0
+created_at              TIMESTAMP
 
-PRIMARY KEY (organisation_id, document_type, fiscal_year_id)
+UNIQUE (organisation_id, document_type, scope_id, year)
 ```
 
-> Accès exclusif via `DocumentNumberingService::next()` avec `lockForUpdate()` en transaction.
+> Accès exclusif via `DocumentNumberingService::next()` : création de la série si elle n'existe pas, puis `lockForUpdate()` en transaction (voir ADR-006). `scope_id` n'est pas une clé étrangère : une colonne `warehouse_id` nullable casserait l'unicité (MySQL accepte plusieurs NULL). La série est liée à l'année civile, pas à l'exercice fiscal.
+
+#### `currencies`
+
+```
+code                    CHAR(3) PK     -- 'XOF'
+name                    VARCHAR(100)   NOT NULL
+symbol                  VARCHAR(10)    NOT NULL   -- 'F CFA'
+decimals                TINYINT        NOT NULL   DEFAULT 0   -- décimales d'affichage et d'arrondi (0 pour XOF)
+is_active               BOOLEAN        NOT NULL   DEFAULT TRUE
+created_at              TIMESTAMP
+updated_at              TIMESTAMP
+```
+
+> Catalogue global, géré par le SuperAdmin (pas d'`organisation_id`). XOF seul en v1. Les décimales sont lues par le service `Money` : aucune décimale n'est écrite en dur dans le code.
+
+#### `document_templates`
+
+```
+key                     VARCHAR(100) PK
+slot                    VARCHAR(30)    NOT NULL   -- 'invoice_a4' | 'invoice_double' | 'ticket_thermal' | 'delivery_note' | 'purchase_order'
+label                   VARCHAR(255)   NOT NULL
+is_default              BOOLEAN        NOT NULL   DEFAULT FALSE
+is_active               BOOLEAN        NOT NULL   DEFAULT TRUE
+created_at              TIMESTAMP
+updated_at              TIMESTAMP
+
+INDEX (slot, is_active)
+```
+
+> Registre global géré par le SuperAdmin. Le code du modèle est dans le front : la base ne stocke que la clé. Un modèle par défaut par emplacement (règle appliquée par l'application), jamais retirable.
+
+#### `document_layouts`
+
+```
+id                      BIGINT PK
+organisation_id         BIGINT         NOT NULL   FK → organisations
+slot                    VARCHAR(30)    NOT NULL   -- mêmes valeurs que document_templates.slot
+template_key            VARCHAR(100)   NULLABLE   -- NULL = modèle par défaut de l'emplacement
+show_header             BOOLEAN        NOT NULL   DEFAULT TRUE
+show_footer             BOOLEAN        NOT NULL   DEFAULT TRUE
+created_at              TIMESTAMP
+updated_at              TIMESTAMP
+
+UNIQUE (organisation_id, slot)
+```
+
+> `template_key` n'est volontairement pas une clé étrangère : si le modèle choisi est retiré du registre ou du code, le modèle par défaut de l'emplacement s'applique.
 
 #### `warehouses`
 
@@ -222,6 +277,9 @@ organisation_id         BIGINT         NOT NULL   FK → organisations
 name                    VARCHAR(255)   NOT NULL
 address                 TEXT           NULLABLE
 is_active               BOOLEAN        NOT NULL   DEFAULT TRUE
+prefix_sale             VARCHAR(10)    NOT NULL   -- préfixe de la facture (lettres A–Z), obligatoire
+prefix_proforma         VARCHAR(10)    NOT NULL   -- préfixe du proforma
+prefix_delivery         VARCHAR(10)    NOT NULL   -- préfixe du bon de livraison
 created_at              TIMESTAMP
 updated_at              TIMESTAMP
 deleted_at              TIMESTAMP      NULLABLE   [soft]
@@ -229,6 +287,8 @@ deleted_at              TIMESTAMP      NULLABLE   [soft]
 INDEX (organisation_id)
 UNIQUE (organisation_id, name)
 ```
+
+> Un préfixe ne peut pas être utilisé par deux entrepôts de la même organisation pour le même type de document (contrôle sur `document_sequences`, voir ADR-006).
 
 #### `permissions`
 
@@ -376,13 +436,15 @@ UNIQUE (organisation_id, name)
 ```
 id                      BIGINT PK
 organisation_id         BIGINT         NOT NULL   FK → organisations
-item_group_id           BIGINT         NOT NULL   FK → item_groups
+item_group_id           BIGINT         NULLABLE   FK → item_groups  -- obligatoire pour un produit (règle applicative) ; NULL pour un service
 unit_of_measure_id      BIGINT         NULLABLE   FK → unit_of_measures
 tax_id                  BIGINT         NULLABLE   FK → taxes  -- taxe par défaut de cet item
 name                    VARCHAR(255)   NOT NULL
 barcode                 VARCHAR(100)   NULLABLE
-type                    VARCHAR(10)    NOT NULL   DEFAULT 'product'  -- 'product' | 'service'
-selling_price           DECIMAL(15,4)  NOT NULL
+reference               VARCHAR(100)   NULLABLE   -- obligatoire pour un produit (règle applicative), saisie à la main
+type                    VARCHAR(10)    NOT NULL   DEFAULT 'product'  -- 'product' | 'service' ; immuable après création
+selling_price           DECIMAL(15,4)  NOT NULL   -- HT
+min_selling_price       DECIMAL(15,4)  NULLABLE   -- prix de vente minimum HT (produit et service), <= selling_price
 purchase_price          DECIMAL(15,4)  NULLABLE   -- requis pour product, nullable pour service
 low_stock_threshold     DECIMAL(15,4)  NULLABLE   -- utilisé si org.low_stock_threshold_mode = per_item
 is_active               BOOLEAN        NOT NULL   DEFAULT TRUE
@@ -391,7 +453,8 @@ updated_at              TIMESTAMP
 
 INDEX (organisation_id, type)
 INDEX (organisation_id, item_group_id)
-UNIQUE (organisation_id, barcode)  -- plusieurs NULL autorisés
+UNIQUE (organisation_id, barcode)    -- plusieurs NULL autorisés
+UNIQUE (organisation_id, reference)  -- plusieurs NULL autorisés
 ```
 
 #### `item_stocks`
@@ -465,8 +528,8 @@ organisation_id         BIGINT         NOT NULL   FK → organisations
 supplier_id             BIGINT         NOT NULL   FK → suppliers
 user_id                 BIGINT         NOT NULL   FK → users  -- créé par
 fiscal_year_id          BIGINT         NOT NULL   FK → fiscal_years
-reference               VARCHAR(100)   NOT NULL   -- auto-généré (BC-2025-000001)
-date                    DATE           NOT NULL
+reference               VARCHAR(100)   NOT NULL   -- auto-généré, ex. BC-26-11-000001 (série par organisation, voir ADR-006)
+date                    DATE           NOT NULL   -- date du jour, non modifiable
 notes                   TEXT           NULLABLE
 created_at              TIMESTAMP
 updated_at              TIMESTAMP
@@ -501,21 +564,24 @@ INDEX (purchase_order_id)
 ```
 id                      BIGINT PK
 organisation_id         BIGINT         NOT NULL   FK → organisations
-warehouse_id            BIGINT         NOT NULL   FK → warehouses  -- warehouse principal / scope
+warehouse_id            BIGINT         NOT NULL   FK → warehouses  -- entrepôt du proforma (porte la série PRO)
 customer_id             BIGINT         NULLABLE   FK → customers
 user_id                 BIGINT         NOT NULL   FK → users  -- créé par
 fiscal_year_id          BIGINT         NOT NULL   FK → fiscal_years
-reference               VARCHAR(100)   NOT NULL   -- PRO-2025-000001
-date                    DATE           NOT NULL
+reference               VARCHAR(100)   NOT NULL   -- ex. PRO-26-11-000001 (voir ADR-006)
+date                    DATE           NOT NULL   -- date du jour (fuseau de l'organisation), non modifiable
 notes                   TEXT           NULLABLE
-total_ht                DECIMAL(15,4)  NOT NULL   DEFAULT 0
-total_tax               DECIMAL(15,4)  NOT NULL   DEFAULT 0
-total_ttc               DECIMAL(15,4)  NOT NULL   DEFAULT 0
+seller_snapshot         JSON           NOT NULL   -- identité de l'organisation et de l'entrepôt, figée à l'émission
+customer_snapshot       JSON           NULLABLE   -- identité du client, figée à l'émission
+total_ht                DECIMAL(15,4)  NOT NULL   DEFAULT 0   -- somme des net_amount des lignes
+total_tax               DECIMAL(15,4)  NOT NULL   DEFAULT 0   -- somme des tax_amount de proforma_tax_totals
+total_ttc               DECIMAL(15,4)  NOT NULL   DEFAULT 0   -- total_ht + total_tax
 currency_code           VARCHAR(3)     NOT NULL   DEFAULT 'XOF'
-converted_to_sale_id    BIGINT         NULLABLE   FK → sales  -- rempli à la conversion
+converted_sale_id       BIGINT         NULLABLE   UNIQUE FK → sales  -- rempli à la conversion ; non reconvertible, non supprimable ensuite
 created_at              TIMESTAMP
 updated_at              TIMESTAMP
 
+UNIQUE (organisation_id, reference)
 INDEX (organisation_id, warehouse_id)
 INDEX (organisation_id, user_id)
 INDEX (organisation_id, fiscal_year_id)
@@ -528,12 +594,14 @@ id                      BIGINT PK
 proforma_id             BIGINT         NOT NULL   FK → proformas
 item_id                 BIGINT         NOT NULL   FK → items
 warehouse_id            BIGINT         NOT NULL   FK → warehouses  -- source par ligne
+item_name               VARCHAR(255)   NOT NULL   -- désignation de l'article, figée à l'émission
 tax_id                  BIGINT         NULLABLE   FK → taxes
 tax_rate                DECIMAL(5,2)   NOT NULL   DEFAULT 0  -- taux appliqué, figé à la création de la ligne
 tax_type_name           VARCHAR(100)   NULLABLE   -- nom du type de taxe, figé (ex. 'TVA')
 quantity                DECIMAL(15,4)  NOT NULL
-unit_price              DECIMAL(15,4)  NOT NULL
-tax_amount              DECIMAL(15,4)  NOT NULL   DEFAULT 0
+unit_price              DECIMAL(15,4)  NOT NULL   -- prix unitaire HT
+discount_amount         DECIMAL(15,4)  NOT NULL   DEFAULT 0   -- remise de la ligne, en montant
+net_amount              DECIMAL(15,4)  NOT NULL   -- HT de la ligne = arrondi(unit_price × quantity − discount_amount)
 position                TINYINT        NOT NULL
 created_at              TIMESTAMP
 updated_at              TIMESTAMP
@@ -546,16 +614,17 @@ INDEX (proforma_id)
 ```
 id                      BIGINT PK
 organisation_id         BIGINT         NOT NULL   FK → organisations
-warehouse_id            BIGINT         NOT NULL   FK → warehouses  -- warehouse principal / scope
+warehouse_id            BIGINT         NOT NULL   FK → warehouses  -- entrepôt de la vente (porte la série FAC)
 customer_id             BIGINT         NULLABLE   FK → customers
 user_id                 BIGINT         NOT NULL   FK → users  -- caissier
 fiscal_year_id          BIGINT         NOT NULL   FK → fiscal_years
-proforma_id             BIGINT         NULLABLE   FK → proformas  -- source si converti
-reference               VARCHAR(100)   NOT NULL   -- FAC-2025-000001
-date                    DATE           NOT NULL
-total_ht                DECIMAL(15,4)  NOT NULL   DEFAULT 0
-total_tax               DECIMAL(15,4)  NOT NULL   DEFAULT 0
-total_ttc               DECIMAL(15,4)  NOT NULL   DEFAULT 0
+reference               VARCHAR(100)   NOT NULL   -- numéro de la vente = numéro de facture, ex. FAC-26-11-000001 (voir ADR-006)
+date                    DATE           NOT NULL   -- date du jour (fuseau de l'organisation), non modifiable
+seller_snapshot         JSON           NOT NULL   -- identité de l'organisation et de l'entrepôt, figée à l'émission
+customer_snapshot       JSON           NULLABLE   -- identité du client, figée à l'émission
+total_ht                DECIMAL(15,4)  NOT NULL   DEFAULT 0   -- somme des net_amount des lignes
+total_tax               DECIMAL(15,4)  NOT NULL   DEFAULT 0   -- somme des tax_amount de sale_tax_totals
+total_ttc               DECIMAL(15,4)  NOT NULL   DEFAULT 0   -- total_ht + total_tax
 currency_code           VARCHAR(3)     NOT NULL   DEFAULT 'XOF'
 validated_at            TIMESTAMP      NOT NULL   -- une Sale est toujours validée à la création
 created_at              TIMESTAMP
@@ -563,7 +632,7 @@ updated_at              TIMESTAMP
 -- PAS de deleted_at : Sale irréversible
 ```
 
-> `validated_at` est rempli à la création — il n'y a pas de Sale en état "draft". La validation déclenche le décrément de stock via Observer.
+> `validated_at` est rempli à la création — il n'y a pas de Sale en état "draft". La validation déclenche le décrément de stock via Observer. Le proforma d'origine d'une vente convertie est retrouvé par `proformas.converted_sale_id` (une seule source de vérité). La recherche d'une vente par son numéro affiché (sans tirets) se fera par une colonne dérivée ou en retirant les tirets à la requête : choix au module Ventes (voir ADR-006).
 
 ```
 UNIQUE (organisation_id, reference)
@@ -581,12 +650,14 @@ id                      BIGINT PK
 sale_id                 BIGINT         NOT NULL   FK → sales
 item_id                 BIGINT         NOT NULL   FK → items
 warehouse_id            BIGINT         NOT NULL   FK → warehouses  -- warehouse source pour décrément stock
+item_name               VARCHAR(255)   NOT NULL   -- désignation de l'article, figée à l'émission
 tax_id                  BIGINT         NULLABLE   FK → taxes
 tax_rate                DECIMAL(5,2)   NOT NULL   DEFAULT 0  -- taux appliqué, figé à la création de la ligne
 tax_type_name           VARCHAR(100)   NULLABLE   -- nom du type de taxe, figé (ex. 'TVA')
 quantity                DECIMAL(15,4)  NOT NULL
-unit_price              DECIMAL(15,4)  NOT NULL
-tax_amount              DECIMAL(15,4)  NOT NULL   DEFAULT 0
+unit_price              DECIMAL(15,4)  NOT NULL   -- prix unitaire HT
+discount_amount         DECIMAL(15,4)  NOT NULL   DEFAULT 0   -- remise de la ligne, en montant
+net_amount              DECIMAL(15,4)  NOT NULL   -- HT de la ligne = arrondi(unit_price × quantity − discount_amount)
 position                TINYINT        NOT NULL
 created_at              TIMESTAMP
 updated_at              TIMESTAMP
@@ -595,21 +666,41 @@ INDEX (sale_id)
 INDEX (sale_id, item_id)
 ```
 
-#### `invoices`
+#### `sale_tax_totals`
 
 ```
 id                      BIGINT PK
-organisation_id         BIGINT         NOT NULL   FK → organisations
-sale_id                 BIGINT         NOT NULL   UNIQUE FK → sales  -- 1:1
-reference               VARCHAR(100)   NOT NULL
-issued_at               TIMESTAMP      NOT NULL
+sale_id                 BIGINT         NOT NULL   FK → sales
+tax_type_name           VARCHAR(100)   NOT NULL   -- figé (ex. 'TVA')
+tax_rate                DECIMAL(5,2)   NOT NULL   -- ex. 18.00
+base_amount             DECIMAL(15,4)  NOT NULL   -- somme des net_amount des lignes à ce taux
+tax_amount              DECIMAL(15,4)  NOT NULL   -- arrondi(base_amount × tax_rate / 100), arrondi une seule fois
 created_at              TIMESTAMP
 updated_at              TIMESTAMP
 
-INDEX (organisation_id)
+UNIQUE (sale_id, tax_type_name, tax_rate)
 ```
 
-> L'Invoice reprend toutes les données de la Sale et ses lignes. Pas de colonnes dupliquées ici — le PDF est généré à la volée depuis `sales` + `sale_lines`.
+> Source unique du pied de facture et du total de TVA (`sales.total_tax` = somme des `tax_amount`). Pas d'`organisation_id` : comme les tables `_lines`, l'isolation passe par `sales`.
+
+#### `proforma_tax_totals`
+
+```
+id                      BIGINT PK
+proforma_id             BIGINT         NOT NULL   FK → proformas
+tax_type_name           VARCHAR(100)   NOT NULL
+tax_rate                DECIMAL(5,2)   NOT NULL
+base_amount             DECIMAL(15,4)  NOT NULL
+tax_amount              DECIMAL(15,4)  NOT NULL
+created_at              TIMESTAMP
+updated_at              TIMESTAMP
+
+UNIQUE (proforma_id, tax_type_name, tax_rate)
+```
+
+> Même rôle que `sale_tax_totals`, pour le proforma. À la conversion, la vente recalcule ses propres totaux (voir ADR-006, points ouverts).
+
+> Il n'y a plus de table `invoices` (ADR-006) : la facture est l'impression d'une `Sale`, et son numéro est `sales.reference`. Les totaux de TVA par taux sont dans `sale_tax_totals`.
 
 #### `delivery_notes`
 
@@ -617,13 +708,14 @@ INDEX (organisation_id)
 id                      BIGINT PK
 organisation_id         BIGINT         NOT NULL   FK → organisations
 sale_id                 BIGINT         NOT NULL   UNIQUE FK → sales  -- 1:1 (créé à la demande depuis une Sale validée)
-reference               VARCHAR(100)   NOT NULL
+reference               VARCHAR(100)   NOT NULL   -- ex. BL-26-11-000001 (série par entrepôt de la vente, voir ADR-006)
 issued_at               TIMESTAMP      NOT NULL
 signed_at               TIMESTAMP      NULLABLE   -- date de signature client
 created_at              TIMESTAMP
 updated_at              TIMESTAMP
 
 INDEX (organisation_id)
+UNIQUE (organisation_id, reference)
 ```
 
 ---
@@ -827,8 +919,7 @@ app/
 └── Modules/
     ├── Core/
     │   ├── Actions/
-    │   │   ├── CreateOrganisationAction.php
-    │   │   └── GenerateDocumentNumberAction.php
+    │   │   └── CreateOrganisationAction.php
     │   ├── Http/
     │   │   ├── Controllers/
     │   │   │   ├── AuthController.php
@@ -854,10 +945,14 @@ app/
     │   │   ├── Tax.php
     │   │   ├── Plan.php
     │   │   ├── Subscription.php
-    │   │   └── Payment.php
+    │   │   ├── Payment.php
+    │   │   ├── Currency.php
+    │   │   ├── DocumentTemplate.php
+    │   │   └── DocumentLayout.php
     │   ├── Resources/                      -- API Resources (DTOs)
     │   ├── Services/
-    │   │   └── DocumentNumberingService.php
+    │   │   ├── DocumentNumberingService.php
+    │   │   └── Money.php                   -- arrondi et formatage des montants (brick/math, décimales lues dans currencies)
     │   └── Traits/
     │       └── BelongsToTenant.php         -- Global Scope injecté sur tous les modèles scopés
     │
@@ -885,21 +980,21 @@ app/
     │
     ├── Ventes/
     │   ├── Actions/
-    │   │   ├── CreateSaleAction.php        -- déclenche stock + invoice
+    │   │   ├── CreateSaleAction.php        -- calcule les montants (Money), contrôle prix min et remise max, décrémente le stock, prend le numéro en dernier
     │   │   ├── CreateDeliveryNoteAction.php -- à la demande depuis une Sale (1 par vente)
     │   │   ├── ConvertProformaAction.php
     │   │   └── DeleteProformaAction.php    -- vérifie hiérarchie
     │   ├── Http/Controllers/
     │   │   ├── SaleController.php
     │   │   ├── ProformaController.php
-    │   │   ├── InvoiceController.php
     │   │   └── DeliveryNoteController.php
     │   ├── Models/
     │   │   ├── Sale.php
     │   │   ├── SaleLine.php
     │   │   ├── Proforma.php
     │   │   ├── ProformaLine.php
-    │   │   ├── Invoice.php
+    │   │   ├── SaleTaxTotal.php
+    │   │   ├── ProformaTaxTotal.php
     │   │   └── DeliveryNote.php
     │   ├── Observers/
     │   │   └── SaleObserver.php            -- décrémente Item_Stock à la validation
@@ -977,34 +1072,46 @@ Tests : chaque feature test crée son propre tenant. Un test `cross-tenant` vér
 
 ```
 CheckFiscalYear middleware (routes financières POST/PUT/DELETE)
-  → résout le fiscal_year actif pour l'organisation
-  → si status = 'closed' → retourne 422 FISCAL_YEAR_CLOSED
-  → si mode = 'simple' → auto-crée le FiscalYear si inexistant
+  → date du jour = date dans le fuseau de l'organisation
+  → mode 'simple' : si aucun exercice ne couvre cette date → crée l'exercice (à partir de fiscal_year_start)
+  → mode 'managed' : l'exercice doit déjà exister et couvrir la date
+  → si aucun exercice ouvert ne couvre la date → retourne 422 FISCAL_YEAR_CLOSED
+  → injecte current_fiscal_year_id dans la requête
 ```
 
 ### 5.3 Génération de numéro de document
 
 ```
-DocumentNumberingService::next($organisationId, $type, $fiscalYearId)
-  → BEGIN TRANSACTION
-  → SELECT ... FOR UPDATE sur document_sequences
+DocumentNumberingService::next($organisationId, $type, $scopeId, $date)
+  → s'exécute DANS la transaction de création du document, après la mise à jour du stock
+  → année et mois = date du jour, fuseau de l'organisation
+  → insère la série (organisation, type, scope, année) si elle n'existe pas (insertOrIgnore) :
+      copie des réglages courants (préfixe, format d'année, largeur du compteur)
+      l'index unique évite la course à la première vente de l'année
+  → SELECT ... FOR UPDATE sur la ligne de la série
   → INCREMENT last_value
-  → FORMAT : {prefix}-{year}-{padded_value}  (ex: FAC-2025-000042)
-  → COMMIT
+  → FORMAT avec les valeurs FIGÉES de la série : {prefix}-{AA|AAAA}-{MM}-{compteur}  (ex: M-26-11-000001)
+  → un échec annule la transaction : aucun trou
+  → l'affichage retire les tirets (helper unique) : M2611000001
 ```
 
 ### 5.4 Validation d'une Sale (décrément stock)
 
 ```
 CreateSaleAction::execute($dto)
+  → Pour chaque ligne : contrôler la remise (0 à max_line_discount_percent du brut = prix × quantité)
+                        et le prix net unitaire HT (>= min_selling_price de l'article, s'il existe)
+      → dépassement sans la permission sales.override_price_limits → 422 DISCOUNT_ABOVE_MAXIMUM / PRICE_BELOW_MINIMUM
+      → dépassement avec la permission + confirmation explicite → autorisé, tracé dans l'Activity_Log
+  → Calculer avec Money : net_amount par ligne, TVA par taux (sur la somme des bases), total_ht, total_tax, total_ttc
   → BEGIN TRANSACTION
-  → Créer Sale + SaleLines
-  → Pour chaque SaleLine :
+  → Pour chaque ligne :
       → SELECT quantity FROM item_stocks WHERE item_id=? AND warehouse_id=? FOR UPDATE
       → Si quantity < requested_quantity → ROLLBACK → INSUFFICIENT_STOCK
       → UPDATE item_stocks SET quantity = quantity - requested_quantity
-  → Créer Invoice (auto)
-  → GenerateDocumentNumberAction × 1
+  → DocumentNumberingService::next() : numéro pris juste avant d'écrire la vente (verrou court)
+  → Créer la Sale (reference, date du jour, seller_snapshot, customer_snapshot, totaux)
+  → Créer les SaleLines (désignation et taxe figées) + sale_tax_totals
   → Émettre SaleValidated event → SalesLog listener
   → COMMIT
   → Déclencher CheckLowStockJob (queue, hors transaction)
@@ -1038,25 +1145,47 @@ Toute requête de liste (Sale, Proforma, StockEntry, Item_Stock)
 
 Implémenté via un second Global Scope `BelongsToWarehouse` conditionnel, appliqué sur les modèles concernés, ou via un helper `warehouseScopeForUser($user)` appelé dans les controllers.
 
+### 5.7 Conversion d'un Proforma en Sale
+
+```
+ConvertProformaAction::execute($proforma)
+  → Vérifier proformas.converted_sale_id IS NULL et l'accès à l'entrepôt du proforma
+  → BEGIN TRANSACTION
+  → Exécuter la création de vente avec les lignes du proforma : mêmes contrôles (prix minimum, remise maximale, stock)
+      → la vente prend la date du jour, l'entrepôt du proforma et un numéro de la série de vente
+      → prix du proforma ou prix actuels : point ouvert (ADR-006)
+  → proformas.converted_sale_id = id de la vente créée
+  → COMMIT
+```
+
+> Un proforma converti n'est plus supprimable ni reconvertible. Le proforma n'a aucun effet sur le stock : le décrément se fait à la conversion.
+
 ---
 
 ## 6. Décisions de schéma notables
 
-| Décision                                                              | Raison                                                                                                                 |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `DECIMAL(15,4)` pour tous les montants                                | Pas d'arrondi flottant. Futur multi-devise sans migration.                                                             |
-| `VARCHAR` + contrainte CHECK pour les enums                           | Plus facile à migrer qu'`ENUM` MySQL natif.                                                                            |
-| Pas de `deleted_at` sur `sales`                                       | Sale irréversible par design.                                                                                          |
-| Suppression définitive si jamais utilisé, sinon désactivation         | Pas de `deleted_at` sur articles, clients, fournisseurs, groupes, unités, proformas, bons de commande. FK en RESTRICT. |
-| Doublons gérés par l'application, pas par `UNIQUE` (sauf code-barres) | La casse et les accents sont comparés différemment selon MySQL et PostgreSQL.                                          |
-| `sale_lines.warehouse_id` par ligne                                   | Manager peut mixer warehouses sur une même Sale.                                                                       |
-| `document_sequences` avec PK composite                                | `lockForUpdate()` précis sur la ligne exacte, pas de gap lock.                                                         |
-| Tables `_lines` sans `organisation_id`                                | Évite la redondance — isolation garantie par FK → header scopé.                                                        |
-| `super_admins` table séparée                                          | Guard Laravel distinct, jamais mélangé au système tenant.                                                              |
-| `plans` hors tenant + copie figée dans `subscriptions`                | Modifier un plan ne change jamais les abonnements existants.                                                           |
-| Un seul abonnement actif par organisation                             | Changer de plan crée un nouvel abonnement (l'ancien → `replaced`).                                                     |
-| `item_stocks.organisation_id` redondant                               | Nécessaire pour BelongsToTenant sans JOIN — trade-off assumé.                                                          |
-| `proforma.converted_to_sale_id` nullable                              | Traçabilité de la conversion sans table pivot.                                                                         |
+| Décision                                                                                      | Raison                                                                                                                                          |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| `DECIMAL(15,4)` pour tous les montants                                                        | Pas d'arrondi flottant. Les décimales d'arrondi et d'affichage viennent de `currencies`, via le service `Money`.                                |
+| `VARCHAR` + contrainte CHECK pour les enums                                                   | Plus facile à migrer qu'`ENUM` MySQL natif.                                                                                                     |
+| Pas de `deleted_at` sur `sales`                                                               | Sale irréversible par design.                                                                                                                   |
+| Suppression définitive si jamais utilisé, sinon désactivation                                 | Pas de `deleted_at` sur articles, clients, fournisseurs, groupes, unités, proformas, bons de commande. FK en RESTRICT.                          |
+| Doublons gérés par l'application, pas par `UNIQUE` (sauf code-barres et référence d'article)  | La casse et les accents ne doivent pas dépendre de l'interclassement de la base.                                                                |     |
+| `sale_lines.warehouse_id` par ligne                                                           | Manager peut mixer warehouses sur une même Sale.                                                                                                |
+| `document_sequences` : `id` + index unique `(organisation_id, document_type, scope_id, year)` | Une ligne par série ; `lockForUpdate()` précis sur la ligne ; `scope_id` (0 = organisation) évite le NULL dans l'unicité.                       |
+| Tables `_lines` sans `organisation_id`                                                        | Évite la redondance — isolation garantie par FK → header scopé.                                                                                 |
+| `super_admins` table séparée                                                                  | Guard Laravel distinct, jamais mélangé au système tenant.                                                                                       |
+| `plans` hors tenant + copie figée dans `subscriptions`                                        | Modifier un plan ne change jamais les abonnements existants.                                                                                    |
+| Un seul abonnement actif par organisation                                                     | Changer de plan crée un nouvel abonnement (l'ancien → `replaced`).                                                                              |
+| `item_stocks.organisation_id` redondant                                                       | Nécessaire pour BelongsToTenant sans JOIN — trade-off assumé.                                                                                   |
+| `proformas.converted_sale_id` nullable et unique                                              | Traçabilité de la conversion sans table pivot ; `sales.proforma_id` supprimé (une seule source de vérité).                                      |
+| Pas de table `invoices`                                                                       | Le numéro de facture est `sales.reference` ; la facture est l'impression d'une vente (ADR-006).                                                 |
+| TVA calculée par taux, totaux dans `sale_tax_totals` / `proforma_tax_totals`                  | La somme des TVA de lignes peut différer de la TVA par taux ; une seule source pour le pied de facture.                                         |
+| Série de numéros par entrepôt, type et année civile                                           | Préfixe par entrepôt ; format figé dans la série ; aucun trou (numéro pris dans la transaction).                                                |
+| Service `Money` unique pour tous les arrondis                                                 | Aucune décimale écrite en dur ; extension à d'autres devises sans toucher au code des ventes.                                                   |
+| `item_group_id` nullable                                                                      | Un service n'a pas de groupe ; la règle « produit : groupe obligatoire » est appliquée par le serveur.                                          |
+| `seller_snapshot` / `customer_snapshot` et `item_name` sur les documents                      | Une réimpression ne change jamais un document émis.                                                                                             |
+| `scope_id` sans clé étrangère                                                                 | Une colonne `warehouse_id` nullable casserait l'unicité (MySQL accepte plusieurs NULL) ; les entrepôts ne sont jamais supprimés définitivement. |
 
 ---
 

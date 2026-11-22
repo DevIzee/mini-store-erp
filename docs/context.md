@@ -42,19 +42,22 @@ Two modes, configurable per Organisation (`fiscal_year_mode`):
 - `managed` — Admin explicitly opens and closes FiscalYears. Enables audit-grade temporal locking. Recommended for accountant-heavy setups.
 
 **DocumentSequence**:
-An isolated counter table that generates unique, sequential document numbers per Organisation, per document type, per fiscal year. Uses `lockForUpdate()` inside a DB transaction to prevent race conditions (multiple cashiers validating at the same millisecond).
+Compteur isolé qui produit les numéros de documents (voir ADR-006). Une **série** = (Organisation, type de document, portée, année civile). La portée est l'entrepôt pour la vente, le proforma et le bon de livraison, et l'organisation pour le bon de commande. Accès exclusif via `DocumentNumberingService` avec `lockForUpdate()` dans la transaction de création du document : le numéro est pris en dernière étape, donc aucun trou en cas d'échec.
 
-Schema: `(organisation_id, document_type, fiscal_year, last_value)` — composite primary key.
+Format stocké : `{PRÉFIXE}-{AA|AAAA}-{MM}-{COMPTEUR}` (ex. `M-26-11-000001`). Affiché sans tirets (`M2611000001`) par un helper unique.
 
-Two numbering strategies, configurable per Organisation (`numbering_strategy`):
+- Préfixe : lettres A–Z, 1 à 10 caractères, par entrepôt (vente, proforma, bon de livraison) ou par organisation (bon de commande).
+- Année : 2 ou 4 chiffres, au choix de l'organisation. Année civile, fuseau de l'organisation.
+- Mois : mois de la date du jour.
+- Compteur : 4 à 8 chiffres (6 par défaut), remis à 1 chaque année civile, jamais chaque mois. Pas d'incrémentation fixé à 1.
 
-- `yearly_reset` — sequence resets each fiscal year. Format: `FAC-2025-000001`. Recommended (SYSCOHADA-compliant, readable).
-- `continuous` — sequence never resets. Format: `FAC-000001`. Simpler but less common locally.
+Deux stratégies existent dans le schéma (`numbering_strategy`) : `yearly_reset` (remise à zéro annuelle, recommandée, compatible SYSCOHADA) et `continuous` (jamais remis à zéro). **En v1, seule `yearly_reset` est codée.**
 
-Configurable per Organisation:
+Règles :
 
-- `document_prefix` — default prefixes provided (`FAC`, `PRO`, `BL`, `BC`) but overridable
-- `sequence_padding` — number of digits (default 6)
+- Le format (préfixe, année, largeur) est copié dans la série à sa création : un changement de réglage ne vaut que pour les séries pas encore créées (nouvelle année, ou tant qu'aucun document n'existe dans la série de l'année).
+- Un préfixe est refusé s'il est déjà utilisé, pour le même type de document, par une autre portée de la même organisation.
+- La date d'un document est toujours celle du jour, non modifiable (pas d'antidatage). Une vente n'est jamais supprimable ; un proforma supprimé laisse un trou dans la série `PRO` (attendu).
 
 Design principle: both `fiscal_year_mode` and `numbering_strategy` are Organisation-level settings. Upgrading from `simple` to `managed`, or changing numbering strategy, requires no code change — only a config update.
 
@@ -74,11 +77,12 @@ Rules:
 - When deactivated: component is hidden everywhere, manual input handles all flows
 - An Item without a barcode is simply unreachable by scan — no error, no blocking
 
-- Current target currency: **XOF (Franc CFA)** — no decimal display
-- All monetary amounts stored as `DECIMAL(15, 4)` — future-proof for multi-currency extension
-- `currency_code` (`VARCHAR(3)`) stored on `Organisation`, `Sale`, and `Invoice` for historical accuracy
-- Display layer handles formatting: 0 decimals for XOF, configurable for other currencies
-- Multi-currency is **not implemented** in v1 but the schema supports it without migration
+- Devise : **XOF (franc CFA), zone UEMOA**, sans décimale à l'affichage. Une seule devise par organisation : jamais de devises mélangées dans une même organisation.
+- Les devises sont dans la table `currencies` (code, nom, symbole, nombre de décimales, actif). XOF seul en v1. Ajouter une devise pour toute une organisation = une ligne dans `currencies` et son activation par le SuperAdmin. La devise d'une organisation n'est plus modifiable dès qu'un document existe.
+- Tous les montants sont stockés en `DECIMAL(15, 4)`.
+- `currency_code` (`VARCHAR(3)`) est stocké sur `Organisation` (clé étrangère vers `currencies`), `Sale` et `Proforma`, pour l'exactitude historique.
+- Tout arrondi et tout formatage passent par le service `Money` (décimales lues dans `currencies`) : jamais de « 0 décimale » écrit en dur ailleurs.
+- Les taux de change et les devises mélangées sont hors périmètre (chantier lourd : marge, valeur du stock, rapports).
 
 1. Cashier signals the return to hierarchy (comment or alert — no system action on stock)
 2. `Lead_Operator` or above manually creates a `StockEntry — MaterialReceipt` to reintroduce goods, with a mandatory free-text note explaining the reason
@@ -100,14 +104,16 @@ Conversion to Sale: any user with access to the Proforma's Warehouse can convert
 
 A Proforma converted into a Sale can no longer be deleted or converted again. An unconverted Proforma is deleted permanently, traced in the `Activity_Log`.
 
+À la conversion, la vente reçoit un numéro de la série de vente de l'entrepôt du proforma et la date du jour, et le proforma est lié à la vente (`converted_sale_id`). Un proforma est une entité distincte de la vente (tables séparées) : il n'a aucun effet sur le stock, il peut être supprimé tant qu'il n'est pas converti, et il a sa propre série de numéros (`PRO`). La facture et le proforma partagent le même modèle d'impression, avec des éléments affichés ou masqués selon le document ; le proforma s'imprime en A4 uniquement.
+
 _Avoid_: Quote, Estimate, Order
 
 **Invoice**:
-The billing document generated automatically when a Sale is validated. Any user who can create a Sale chooses the print format at printing time (see "Documents imprimables"): 80mm thermal ticket, standard print (A4, A5… set in the browser print dialog) or double invoice (landscape sheet holding two identical portrait invoices, to be cut after printing). Available formats can depend on the Organisation's subscription plan.
+Le document imprimé d'une `Sale` validée. Il n'a pas de table propre : le numéro de facture est le numéro de la vente (`sales.reference`). Tout utilisateur pouvant créer une vente choisit le format à l'impression (voir « Documents imprimables ») : ticket thermique 80 mm, impression standard (A4, A5… réglée dans la boîte d'impression du navigateur) ou facture double (feuille paysage portant deux factures portrait identiques, à découper après impression). Les formats disponibles vont dépendre du forfait de l'organisation. Les modèles d'impression sont du code front, choisis par l'organisation.
 _Avoid_: Bill, Receipt, Facture
 
 **SaleLine**:
-→ See definition under "Entrepôts & Affectation". Each line carries `warehouse_id`, `item_id`, `quantity`, `unit_price`, `tax_amount`.
+→ Voir la définition sous « Entrepôts & Affectation ». Chaque ligne porte `warehouse_id`, `item_id`, `item_name` (désignation figée), `quantity`, `unit_price` (HT), `discount_amount`, `net_amount` (HT arrondi de la ligne), `tax_rate` et `tax_type_name` (figés).
 _Avoid_: Item, OrderLine, Product line
 
 **DeliveryNote**:
@@ -185,14 +191,14 @@ _Avoid_: Vendor, Provider, Fournisseur
 ### Catalogue
 
 **Item**:
-A sellable entity, physical (`product`) or intangible (`service`). Has a name, optional barcode, item group, selling price, and — for products only — a purchase price.
+Une entité vendable, physique (`product`) ou immatérielle (`service`). Même formulaire pour les deux types. Elle a un nom, un code-barres facultatif, un prix de vente et un prix de vente minimum facultatif (`min_selling_price`, inférieur ou égal au prix de vente, valable pour les deux types : vendre en dessous exige la permission `sales.override_price_limits`). Un `product` exige en plus un prix d'achat, une `reference` (saisie à la main, unique dans l'organisation) et un groupe d'articles ; un `service` n'exige ni référence ni groupe (`item_group_id` facultatif). Le type est **immuable** après la création.
 
 - `product`: subject to stock control. `purchase_price` required (enables gross margin calculation). Cannot be sold if available stock < requested quantity (blocking, not a warning). Generates StockEntry on validated Sale.
 - `service`: no stock tracking, no StockEntry generated. Only `selling_price` required. `purchase_price` is nullable.
   _Avoid_: Article (in code, API and identifiers — the French UI label for `Item` is « article », defined in `lang/fr`), Product, SKU, Goods
 
 **Item_Group**:
-A category grouping Items for reporting and navigation. A default group `Uncategorised` always exists and cannot be deleted.
+Une catégorie qui regroupe les articles pour les rapports et la navigation. Un groupe par défaut `Uncategorised` existe toujours et ne peut pas être supprimé : c'est le groupe de repli des produits, caché de la liste du formulaire de création mais accepté par le serveur. Les services n'ont pas de groupe, et les rapports par groupe les ignorent.
 _Avoid_: ArticleGroup, Category, Family, Department
 
 **UnitOfMeasure**:
@@ -211,7 +217,7 @@ A physical or logical stock location. `Operator` and `Lead_Operator` are assigne
 _Avoid_: Depot, Store, Location
 
 **SaleLine**:
-A single item line within a Sale. Always carries its own `warehouse_id` (source warehouse for stock decrement), `item_id`, `quantity`, `unit_price`, and computed `tax_amount`. For `Operator`/`Lead_Operator` the `warehouse_id` is auto-filled from the user's assigned Warehouse. For upper roles it is selectable per line.
+Une ligne d'article d'une Sale. Elle porte toujours son propre `warehouse_id` (entrepôt source du décrément de stock), `item_id`, `item_name` (désignation figée à l'émission), `quantity`, `unit_price` (HT), `discount_amount` (remise de la ligne, en montant), `net_amount` (HT de la ligne, arrondi) et la taxe figée (`tax_rate`, `tax_type_name`). Il n'y a pas de montant de TVA par ligne : voir « Tax calculation rules ». Pour `Operator`/`Lead_Operator`, le `warehouse_id` est rempli automatiquement avec l'entrepôt affecté à l'utilisateur ; pour les rôles supérieurs, il est sélectionnable par ligne.
 _Avoid_: OrderLine, CartItem
 
 ### Utilisateurs & Accès
@@ -286,16 +292,16 @@ _Avoid_: Account, Member, Agent
 
 **Doublons.** Une seule règle, appliquée à la création manuelle, à la modification et à l'import. Champs comparés, par Organisation :
 
-| Entity          | Fields compared                    |
-| --------------- | ---------------------------------- |
-| `Item`          | `name`, `barcode` (if provided)    |
-| `Item_Group`    | `name`                             |
-| `UnitOfMeasure` | `name`                             |
-| `Customer`      | `name`, `email`, `phone`, `tax_id` |
-| `Supplier`      | `name`, `email`, `phone`, `tax_id` |
-| `Tax`           | `name`                             |
+| Entity          | Fields compared                                            |
+| --------------- | ---------------------------------------------------------- |
+| `Item`          | `name`, `barcode` (if provided), `reference` (if provided) |
+| `Item_Group`    | `name`                                                     |
+| `UnitOfMeasure` | `name`                                                     |
+| `Customer`      | `name`, `email`, `phone`, `tax_id`                         |
+| `Supplier`      | `name`, `email`, `phone`, `tax_id`                         |
+| `Tax`           | `name`                                                     |
 
-Comparison is case-insensitive, accent-insensitive and ignores leading, trailing and double spaces (`"Kofi  MENSAH"` = `"kofi mensah"`). `phone` is compared on digits only (spaces, `+` and dashes ignored). Homonyms are not allowed: a matching name alone rejects the record. A record is never compared to itself on update. Deactivated records still count (the error message suggests reactivating instead of recreating). The check is done by the application through one shared rule, not by `UNIQUE` constraints (except the barcode): case and accent handling differ between MySQL and PostgreSQL.
+Comparison is case-insensitive, accent-insensitive and ignores leading, trailing and double spaces (`"Kofi  MENSAH"` = `"kofi mensah"`). `phone` is compared on digits only (spaces, `+` and dashes ignored). Homonyms are not allowed: a matching name alone rejects the record. A record is never compared to itself on update. Deactivated records still count (the error message suggests reactivating instead of recreating). The check is done by the application through one shared rule, not by `UNIQUE` constraints (except the barcode and the item reference, which also keep a `UNIQUE` index): the database collation must not be relied upon for case and accent handling.
 
 ### Audit & Traçabilité
 
@@ -316,13 +322,16 @@ Records all logins, logouts, IP addresses, terminals, and expired sessions.
 Rapports v1 (liste volontairement restreinte — stats avancées repoussées aux versions suivantes) :
 
 1. Ventes par période (jour/semaine/mois) — montant total, nombre de transactions
-2. Nombre de factures (Invoice) émises sur une période
+2. Nombre de ventes (une vente = une facture) sur une période
 3. Ventes par Item — quantités vendues, chiffre d'affaires généré
 4. Produits les plus vendus (classement par quantité ou CA)
 5. Marge brute (`selling_price` − `purchase_price`) par Item et globale
 6. Valeur du stock actuel (quantité × `purchase_price`) par Warehouse
 7. Ventes par caissier (Operator)
 8. Meilleurs clients (Customer) — classement par CA ou nombre d'achats
+9. Ventes par service — quantités vendues et chiffre d'affaires par service
+
+Les rapports par article et par groupe (3, 4) ne comptent que les produits dans les groupes ; la marge brute (5) et la valeur du stock (6) ne concernent que les produits. Les services ont leur propre rapport (9).
 
 ### Import / Export
 
@@ -347,6 +356,7 @@ Unified module — user selects the entity to import or export (Item, Customer, 
 **Import rules (strict) :**
 
 - Missing parent reference → line rejected with explicit error. No silent creation.
+- `Item` : la colonne `reference` est requise pour un produit (unique dans l'organisation), avec un groupe d'articles existant (y compris `Uncategorised`). Un service n'a ni référence ni groupe.
 - Pre-import validation report before any write: all errors listed by row/column, nothing committed until file is clean.
 - Case-insensitive matching for reference lookups (Item_Group name, UnitOfMeasure name…)
 - Duplicate detection: a row whose compared fields (see table below) match an existing record, or another row of the same file, is rejected with an "already exists" error (no silent overwrite)
@@ -365,27 +375,25 @@ Unified module — user selects the entity to import or export (Item, Customer, 
 Two strictly separated levels — no overlap, no delegation.
 
 **Organisation settings** (Admin only):
-Logo, company identity (name, legal_status, IFU, RCCM, address, phone, email), currency, timezone, language default, fiscal_year_mode, numbering_strategy, document prefixes, default tax, low_stock_threshold_mode, barcode_scanner_enabled, thermal_print_logo, document header/footer, subscription (view only).
+Identité de l'entreprise (nom, forme juridique, IFU, RCCM, adresse, téléphone, email), deux logos (en-tête, pied de page ; envoi de fichier uniquement), devise (XOF, non modifiable dès qu'un document existe), fuseau horaire, langue par défaut, `fiscal_year_mode`, `numbering_strategy` (en v1, seule la remise à zéro annuelle est codée), format de numérotation (année sur 2 ou 4 chiffres, largeur du compteur de 4 à 8, préfixe du bon de commande), taxe par défaut, `low_stock_threshold_mode`, `barcode_scanner_enabled`, `thermal_print_logo`, en-tête et pied de page (textes), choix des modèles d'impression par emplacement et des éléments affichés (en-tête, pied de page), plafond de remise par ligne (`max_line_discount_percent`, 0 par défaut), abonnement (consultation seule).
+
+Les préfixes de numérotation de la vente, du proforma et du bon de livraison ne sont **pas** des paramètres de l'organisation : ils se règlent **par entrepôt** (obligatoires à la création de l'entrepôt, lettres A–Z, 1 à 10 caractères).
 
 **User Profile** (every user, always accessible regardless of role, no permission required):
 Language, password, email/phone, account recovery settings, UI preferences (theme colours, display density, etc.).
 
 ### Documents imprimables
 
-Concerned documents: `Invoice` (thermal 80mm, standard, double), `Proforma` (A4), `DeliveryNote` (A4).
+Documents concernés : la facture (`Invoice`, impression d'une `Sale` : ticket thermique 80 mm, standard, double), le proforma (A4), le bon de livraison (A4) et le bon de commande (A4). Toutes les impressions se font par le navigateur : les pages sont dessinées en code et imprimées avec l'outil d'impression du navigateur.
 
-**v1 — Header/Footer configurable, fixed layout:**
+**v1 — modèles, en-tête et pied de page :**
 
-- Layout structure is fixed per document type (columns, line items, tax summary, totals)
-- `Organisation` settings allow uploading/configuring:
-  - **Header**: logo, company name, legal_status, address, phone, email, IFU, RCCM
-  - **Footer**: legal mentions, slogan, bank details, custom text
-- Header and footer are stored per Organisation and applied consistently across all printed documents
-
-**Template extensibility (v2-ready):**
-
-- `template_name` field stored on `Organisation` (default: `"default"`)
-- Adding new visual templates in v2 requires no schema migration
+- La mise en page est du code front. Il existe **cinq emplacements** de modèles : facture/proforma A4 (même modèle, avec des éléments affichés ou masqués selon le document), facture double, ticket thermique 80 mm, bon de livraison, bon de commande. Plusieurs modèles peuvent exister par emplacement.
+- La base ne stocke que des **clés de modèles**. Le registre (`document_templates`) est géré par le SuperAdmin, qui peut ajouter ou retirer des modèles ; les modèles par défaut ne peuvent pas être retirés. Chaque organisation choisit son modèle par emplacement (`document_layouts`). Si le modèle choisi a été retiré ou n'existe plus dans le code, le modèle par défaut de l'emplacement s'applique.
+- Chaque organisation configure :
+  - **En-tête** : un logo (envoi de fichier uniquement, PNG/JPEG/WebP, pas de SVG), nom de l'entreprise, forme juridique, adresse, téléphone, email, IFU, RCCM
+  - **Pied de page** : un logo (envoi de fichier uniquement), mentions légales, slogan, coordonnées bancaires, texte libre
+- L'Admin choisit, pour chaque emplacement, d'afficher l'en-tête, le pied de page ou les deux.
 
 **Print formats per document:**
 
@@ -394,15 +402,16 @@ Concerned documents: `Invoice` (thermal 80mm, standard, double), `Proforma` (A4)
   - `standard` — a single invoice; paper size (A4, A5…) is set in the browser print dialog.
   - `double` — landscape sheet holding two identical portrait invoices side by side, to be cut after printing (e.g. customer copy and shop copy).
 - The print formats available to an Organisation are a feature of its subscription plan. Structure exists in v1; enforcement comes in v2, like the other plan limits.
-- `Proforma` → A4 PDF only
-- `DeliveryNote` → A4 PDF only
+- `Proforma` → A4, même modèle que la facture standard
+- `DeliveryNote` → A4
+- `PurchaseOrder` → A4
 
 _(Reste à définir : Point 8 — Paramètres & Configuration utilisateur vs Organisation)_
 
 **Organisation**:
 The business entity (Tenant) using the SaaS. Has full fiscal identity and branding settings.
 
-Key fields: `name`, `legal_status` (SARL, SUARL, SA, Établissement…), `ifu` (Identifiant Fiscal Unique), `rccm` (Registre du Commerce et du Crédit Mobilier), `address`, `po_box`, `phone`, `email`, `logo`, `currency`, `timezone`, `language`, `fiscal_year_start`.
+Key fields: `name`, `legal_status` (SARL, SUARL, SA, Établissement…), `ifu` (Identifiant Fiscal Unique), `rccm` (Registre du Commerce et du Crédit Mobilier), `address`, `po_box`, `phone`, `email`, `logo_header` et `logo_footer` (deux logos : en-tête et pied de page), `currency`, `timezone`, `language`, `fiscal_year_start`.
 
 `legal_status` appears next to the organisation name on all printed documents (invoices, tickets, proformas).
 `ifu` and `rccm` appear on all Invoices and DeliveryNotes.
@@ -435,10 +444,12 @@ _Avoid_: TaxCategory, FiscalType
 **Tax calculation rules:**
 
 - Every Organisation is created with the `TaxType` `TVA` and two taxes: `TVA 18%` (the default tax) and `TVA 0% (exonéré)`
-- Tax is calculated at the line level (`SaleLine`, `ProformaLine`) — each line stores its own computed tax amount **and a frozen copy of the applied rate (`tax_rate`) and of the tax type name (`tax_type_name`)**
+- Les montants sont calculés par le service `Money` (`brick/math`, arrondi au plus proche avec 0,5 vers le haut, aux décimales de la devise). Ligne : `net = arrondi(prix HT × quantité − remise de ligne)`. TVA : calculée **une seule fois par taux**, sur la somme des bases nettes de ce taux, puis arrondie. HT total = somme des lignes arrondies ; TTC = HT + TVA totale. Tout ce qui est affiché s'additionne exactement.
+- Chaque ligne (`SaleLine`, `ProformaLine`) fige **une copie du taux appliqué (`tax_rate`), du nom du type de taxe (`tax_type_name`) et de la désignation de l'article**. Il n'y a ni montant de TVA ni TTC par ligne : les montants de TVA sont stockés par taux dans `sale_tax_totals` / `proforma_tax_totals`.
 - Changing a Tax's rate (or renaming a Tax or TaxType) only affects future documents: past Sales and Proformas never change
 - Multiple rates can appear on the same document (e.g. 18% on line 1, 0% on line 2)
-- Invoice/ticket footer displays a tax summary grouped by tax type name and rate, read from the lines (never from the current Tax)
+- Le pied de la facture ou du ticket affiche les totaux par type de taxe et par taux, lus dans `sale_tax_totals` / `proforma_tax_totals` (jamais depuis la `Tax` courante).
+- Il n'y a **pas de remise globale** : seule la remise de ligne existe, en montant, calculée et affichée par ligne. Elle est plafonnée par `max_line_discount_percent` de l'organisation (0 par défaut) ; une remise ou un prix qui franchit ce plafond ou le prix de vente minimum de l'article est refusé, sauf avec la permission `sales.override_price_limits`.
 - Each Organisation has a **default tax** (`default_tax_id`, a real `Tax`): an Item with no tax of its own (`tax_id`) uses it
 - A Tax can be deactivated (hidden from selection lists, kept for history). It can be deleted only if it is never used (no Item, no document line) and is not the default tax. The default tax can be neither deleted nor deactivated until another default is chosen
 
@@ -462,14 +473,15 @@ Permission labels are **not stored in the database**: they live in `lang/fr/perm
 
 **Ventes**
 
-| Permission          | Description                                                    |
-| ------------------- | -------------------------------------------------------------- |
-| `sales.create`      | Créer une vente (Sale)                                         |
-| `sales.read`        | Voir les ventes (scoped warehouse pour Operator/Lead_Operator) |
-| `proformas.create`  | Créer un Proforma                                              |
-| `proformas.read`    | Voir les Proformas (scoped warehouse)                          |
-| `proformas.delete`  | Supprimer un Proforma (hierarchical — cf. règle Proforma)      |
-| `proformas.convert` | Convertir un Proforma en Sale                                  |
+| Permission                    | Description                                                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sales.create`                | Créer une vente (Sale)                                                                                                                      |
+| `sales.read`                  | Voir les ventes (scoped warehouse pour Operator/Lead_Operator)                                                                              |
+| `proformas.create`            | Créer un Proforma                                                                                                                           |
+| `proformas.read`              | Voir les Proformas (scoped warehouse)                                                                                                       |
+| `proformas.delete`            | Supprimer un Proforma (hierarchical — cf. règle Proforma)                                                                                   |
+| `proformas.convert`           | Convertir un Proforma en Sale                                                                                                               |
+| `sales.override_price_limits` | Vendre sous le prix minimum d'un article ou au-delà de la remise maximale (Manager et Admin ; avec confirmation, tracé dans l'Activity_Log) |
 
 Note: `sales.delete` n'existe pas — une Sale validée est permanente et irréversible.
 
@@ -553,54 +565,55 @@ Note: `sales.delete` n'existe pas — une Sale validée est permanente et irrév
 
 **Permissions par rôle par défaut :**
 
-| Permission                | Operator |    Lead_Operator    |    Manager     |    Admin    |
-| ------------------------- | :------: | :-----------------: | :------------: | :---------: |
-| `sales.create`            |    ✅    |         ✅          |       ✅       |     ✅      |
-| `sales.read`              |    ✅    |         ✅          |       ✅       |     ✅      |
-| `proformas.create`        |    ✅    |         ✅          |       ✅       |     ✅      |
-| `proformas.read`          |    ✅    |         ✅          |       ✅       |     ✅      |
-| `proformas.delete`        | ✅ (own) | ✅ (own + Operator) | ✅ (all below) |  ✅ (all)   |
-| `proformas.convert`       |    ✅    |         ✅          |       ✅       |     ✅      |
-| `stock.read`              |    ✅    |         ✅          |       ✅       |     ✅      |
-| `stock.material_receipt`  |    ❌    |         ✅          |       ✅       |     ✅      |
-| `stock.material_issue`    |    ❌    |         ✅          |       ✅       |     ✅      |
-| `stock.material_transfer` |    ❌    |         ❌          |       ✅       |     ✅      |
-| `stock.reconciliation`    |    ❌    |         ❌          |       ✅       |     ✅      |
-| `items.read`              |    ✅    |         ✅          |       ✅       |     ✅      |
-| `items.create`            |    ❌    |         ✅          |       ✅       |     ✅      |
-| `items.update`            |    ❌    |         ✅          |       ✅       |     ✅      |
-| `items.delete`            |    ❌    |         ❌          |       ✅       |     ✅      |
-| `customers.read`          |    ✅    |         ✅          |       ✅       |     ✅      |
-| `customers.create`        |    ✅    |         ✅          |       ✅       |     ✅      |
-| `customers.update`        |    ❌    |         ✅          |       ✅       |     ✅      |
-| `customers.delete`        |    ❌    |         ❌          |       ✅       |     ✅      |
-| `suppliers.read`          |    ❌    |         ✅          |       ✅       |     ✅      |
-| `suppliers.create`        |    ❌    |         ✅          |       ✅       |     ✅      |
-| `suppliers.update`        |    ❌    |         ✅          |       ✅       |     ✅      |
-| `suppliers.delete`        |    ❌    |         ❌          |       ✅       |     ✅      |
-| `purchase_orders.read`    |    ❌    |         ❌          |       ✅       |     ✅      |
-| `purchase_orders.create`  |    ❌    |         ❌          |       ✅       |     ✅      |
-| `purchase_orders.update`  |    ❌    |         ❌          |       ✅       |     ✅      |
-| `purchase_orders.delete`  |    ❌    |         ❌          |       ✅       |     ✅      |
-| `users.read`              |    ❌    |         ❌          |   ✅ (below)   | ✅ (below)  |
-| `users.create`            |    ❌    |         ❌          |   ✅ (below)   | ✅ (below)  |
-| `users.update`            |    ❌    |         ❌          |   ✅ (below)   | ✅ (below)  |
-| `users.delete`            |    ❌    |         ❌          |   ✅ (below)   | ✅ (below)  |
-| `roles.read`              |    ❌    |         ❌          |   ✅ (below)   | ✅ (below)  |
-| `roles.update`            |    ❌    |         ❌          |   ✅ (below)   | ✅ (below)  |
-| `analytics.read`          |    ❌    |         ❌          |       ✅       |     ✅      |
-| `items.import`            |    ❌    |         ❌          |       ✅       |     ✅      |
-| `items.export`            |    ❌    |         ❌          |       ✅       |     ✅      |
-| `customers.import`        |    ❌    |         ❌          |       ✅       |     ✅      |
-| `customers.export`        |    ❌    |         ❌          |       ✅       |     ✅      |
-| `suppliers.import`        |    ❌    |         ❌          |       ✅       |     ✅      |
-| `suppliers.export`        |    ❌    |         ❌          |       ✅       |     ✅      |
-| `sales.export`            |    ❌    |         ❌          |       ✅       |     ✅      |
-| `organisation.settings`   |    ❌    |         ❌          |       ❌       | ✅ (locked) |
-| `warehouses.read`         |    ✅    |         ✅          |       ✅       |     ✅      |
-| `warehouses.create`       |    ❌    |         ❌          |       ❌       |     ✅      |
-| `warehouses.update`       |    ❌    |         ❌          |       ❌       |     ✅      |
-| `fiscal_years.manage`     |    ❌    |         ❌          |       ❌       |     ✅      |
-| `taxes.manage`            |    ❌    |         ❌          |       ✅       |     ✅      |
-| `alerts.read`             |    ❌    |         ✅          |       ✅       |     ✅      |
-| `alerts.dismiss`          |    ❌    |         ✅          |       ✅       |     ✅      |
+| Permission                    | Operator |    Lead_Operator    |    Manager     |    Admin    |
+| ----------------------------- | :------: | :-----------------: | :------------: | :---------: |
+| `sales.create`                |    ✅    |         ✅          |       ✅       |     ✅      |
+| `sales.read`                  |    ✅    |         ✅          |       ✅       |     ✅      |
+| `proformas.create`            |    ✅    |         ✅          |       ✅       |     ✅      |
+| `proformas.read`              |    ✅    |         ✅          |       ✅       |     ✅      |
+| `proformas.delete`            | ✅ (own) | ✅ (own + Operator) | ✅ (all below) |  ✅ (all)   |
+| `proformas.convert`           |    ✅    |         ✅          |       ✅       |     ✅      |
+| `sales.override_price_limits` |    ❌    |         ❌          |       ✅       |     ✅      |
+| `stock.read`                  |    ✅    |         ✅          |       ✅       |     ✅      |
+| `stock.material_receipt`      |    ❌    |         ✅          |       ✅       |     ✅      |
+| `stock.material_issue`        |    ❌    |         ✅          |       ✅       |     ✅      |
+| `stock.material_transfer`     |    ❌    |         ❌          |       ✅       |     ✅      |
+| `stock.reconciliation`        |    ❌    |         ❌          |       ✅       |     ✅      |
+| `items.read`                  |    ✅    |         ✅          |       ✅       |     ✅      |
+| `items.create`                |    ❌    |         ✅          |       ✅       |     ✅      |
+| `items.update`                |    ❌    |         ✅          |       ✅       |     ✅      |
+| `items.delete`                |    ❌    |         ❌          |       ✅       |     ✅      |
+| `customers.read`              |    ✅    |         ✅          |       ✅       |     ✅      |
+| `customers.create`            |    ✅    |         ✅          |       ✅       |     ✅      |
+| `customers.update`            |    ❌    |         ✅          |       ✅       |     ✅      |
+| `customers.delete`            |    ❌    |         ❌          |       ✅       |     ✅      |
+| `suppliers.read`              |    ❌    |         ✅          |       ✅       |     ✅      |
+| `suppliers.create`            |    ❌    |         ✅          |       ✅       |     ✅      |
+| `suppliers.update`            |    ❌    |         ✅          |       ✅       |     ✅      |
+| `suppliers.delete`            |    ❌    |         ❌          |       ✅       |     ✅      |
+| `purchase_orders.read`        |    ❌    |         ❌          |       ✅       |     ✅      |
+| `purchase_orders.create`      |    ❌    |         ❌          |       ✅       |     ✅      |
+| `purchase_orders.update`      |    ❌    |         ❌          |       ✅       |     ✅      |
+| `purchase_orders.delete`      |    ❌    |         ❌          |       ✅       |     ✅      |
+| `users.read`                  |    ❌    |         ❌          |   ✅ (below)   | ✅ (below)  |
+| `users.create`                |    ❌    |         ❌          |   ✅ (below)   | ✅ (below)  |
+| `users.update`                |    ❌    |         ❌          |   ✅ (below)   | ✅ (below)  |
+| `users.delete`                |    ❌    |         ❌          |   ✅ (below)   | ✅ (below)  |
+| `roles.read`                  |    ❌    |         ❌          |   ✅ (below)   | ✅ (below)  |
+| `roles.update`                |    ❌    |         ❌          |   ✅ (below)   | ✅ (below)  |
+| `analytics.read`              |    ❌    |         ❌          |       ✅       |     ✅      |
+| `items.import`                |    ❌    |         ❌          |       ✅       |     ✅      |
+| `items.export`                |    ❌    |         ❌          |       ✅       |     ✅      |
+| `customers.import`            |    ❌    |         ❌          |       ✅       |     ✅      |
+| `customers.export`            |    ❌    |         ❌          |       ✅       |     ✅      |
+| `suppliers.import`            |    ❌    |         ❌          |       ✅       |     ✅      |
+| `suppliers.export`            |    ❌    |         ❌          |       ✅       |     ✅      |
+| `sales.export`                |    ❌    |         ❌          |       ✅       |     ✅      |
+| `organisation.settings`       |    ❌    |         ❌          |       ❌       | ✅ (locked) |
+| `warehouses.read`             |    ✅    |         ✅          |       ✅       |     ✅      |
+| `warehouses.create`           |    ❌    |         ❌          |       ❌       |     ✅      |
+| `warehouses.update`           |    ❌    |         ❌          |       ❌       |     ✅      |
+| `fiscal_years.manage`         |    ❌    |         ❌          |       ❌       |     ✅      |
+| `taxes.manage`                |    ❌    |         ❌          |       ✅       |     ✅      |
+| `alerts.read`                 |    ❌    |         ✅          |       ✅       |     ✅      |
+| `alerts.dismiss`              |    ❌    |         ✅          |       ✅       |     ✅      |

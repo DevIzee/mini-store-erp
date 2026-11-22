@@ -37,7 +37,7 @@ Les ERP du marché (Sage, Odoo, ERPNext) sont conçus pour des entreprises occid
 - Imprimer le ticket thermique 80mm immédiatement
 - Créer un proforma rapidement sans bloquer la caisse
 
-**Ce qu'il ne fait pas :** stock, achats, rapports, paramètres.
+**Ce qu'il ne fait pas :** stock, achats, rapports, paramètres. Il voit l'alerte quand un prix ou une remise franchit la limite, mais ne peut pas vendre sous le prix de vente minimum d'un article ni accorder une remise au-delà du plafond de l'organisation.
 
 ---
 
@@ -65,6 +65,7 @@ Les ERP du marché (Sage, Odoo, ERPNext) sont conçus pour des entreprises occid
 - Créer des bons de commande fournisseurs
 - Valider les réconciliations d'inventaire
 - Créer et gérer les comptes Operator et Lead_Operator, et les permissions de ces rôles
+- Vendre sous le prix de vente minimum ou accorder une remise au-delà du plafond, après une confirmation explicite (chaque dépassement est tracé)
 
 **Ce qu'il ne fait pas :** modifier les paramètres de l'organisation, gérer les warehouses ou l'abonnement, créer des Managers ou des Admin.
 
@@ -84,14 +85,14 @@ Les ERP du marché (Sage, Odoo, ERPNext) sont conçus pour des entreprises occid
 
 ## Contraintes terrain (non-négociables)
 
-| Contrainte                     | Impact sur le produit                                                                       |
-| ------------------------------ | ------------------------------------------------------------------------------------------- |
-| **Mobile first**               | Toutes les vues critiques (vente, stock) doivent fonctionner sur écran 360px                |
-| **Connectivité intermittente** | Les actions critiques ne doivent pas échouer silencieusement — feedback clair si offline    |
-| **Écrans bas de gamme**        | Contraste minimum WCAG AA. Pas d'effets visuels lourds                                      |
-| **Impression thermique 80mm**  | Le ticket de caisse doit être imprimable depuis tout navigateur mobile via `window.print()` |
-| **Impression A4**              | La facture SYSCOHADA doit s'imprimer proprement sur imprimante standard                     |
-| **Langue française**           | Interface 100% en français. Zéro terme anglais visible à l'utilisateur                      |
+| Contrainte                     | Impact sur le produit                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Mobile first**               | Toutes les vues critiques (vente, stock) doivent fonctionner sur écran 360px                                                    |
+| **Connectivité intermittente** | Les actions critiques ne doivent pas échouer silencieusement — feedback clair si offline                                        |
+| **Écrans bas de gamme**        | Contraste minimum WCAG AA. Pas d'effets visuels lourds                                                                          |
+| **Impression thermique 80mm**  | Le ticket de caisse doit être imprimable depuis tout navigateur mobile via `window.print()`                                     |
+| **Impression A4**              | La facture SYSCOHADA doit s'imprimer proprement sur imprimante standard (impression par le navigateur, pages dessinées en code) |
+| **Langue française**           | Interface 100% en français. Zéro terme anglais visible à l'utilisateur                                                          |
 
 ---
 
@@ -138,7 +139,7 @@ Ces fonctionnalités sont **explicitement hors périmètre**. Ne pas les implém
 - ❌ E-commerce ou vente en ligne
 - ❌ Mode offline-first / sync hors-ligne
 - ❌ Application mobile native (iOS/Android)
-- ❌ Multi-devises actives (XOF uniquement en v1)
+- ❌ Plusieurs devises dans une même organisation, taux de change (la devise est prévue par organisation, XOF seul en v1)
 - ❌ Intégration bancaire ou paiement mobile money automatisé
 - ❌ Factures électroniques B2G (OTR Togo non implémenté)
 - ❌ Gestion de la production / nomenclatures (BOM)
@@ -149,7 +150,9 @@ Ces fonctionnalités sont **explicitement hors périmètre**. Ne pas les implém
 
 - ✓ Ventes avec ticket thermique 80mm
 - ✓ Proformas + conversion en vente
-- ✓ Factures A4 PDF (SYSCOHADA-compatible)
+- ✓ Factures A4 (impression navigateur, SYSCOHADA-compatible)
+- ✓ Remises par ligne et prix de vente minimum contrôlé
+- ✓ Modèles d'impression et logos par organisation
 - ✓ Bons de livraison
 - ✓ Gestion des articles, groupes, taxes, unités
 - ✓ Clients et fournisseurs
@@ -158,7 +161,7 @@ Ces fonctionnalités sont **explicitement hors périmètre**. Ne pas les implém
 - ✓ Réconciliation d'inventaire
 - ✓ Alertes stock bas (in-app)
 - ✓ Import/Export CSV (articles, clients, fournisseurs)
-- ✓ Analytiques (8 rapports définis dans `context.md`)
+- ✓ Analytiques (9 rapports définis dans `context.md`)
 - ✓ Multi-warehouses
 - ✓ Gestion des utilisateurs, rôles et permissions
 - ✓ Exercices fiscaux
