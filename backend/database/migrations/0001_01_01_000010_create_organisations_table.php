@@ -18,28 +18,34 @@ return new class extends Migration
             $table->string('po_box', 50)->nullable();
             $table->string('phone', 50)->nullable();
             $table->string('email')->nullable();
-            $table->string('logo', 500)->nullable();          // chemin storage
+
+            $table->string('logo_header_path', 500)->nullable();  // logo d'en-tête (envoi de fichier, stockage privé)
+            $table->string('logo_footer_path', 500)->nullable();  // logo de pied de page
 
             // Localisation
             $table->string('currency_code', 3)->default('XOF');
-            $table->string('timezone', 100)->default('Africa/Abidjan');
+            $table->foreign('currency_code')->references('code')->on('currencies')->restrictOnDelete();
+
+            $table->string('timezone', 100)->default('Africa/Lomé');
             $table->string('language', 10)->default('fr');
 
             // Exercice fiscal
             $table->date('fiscal_year_start')->default('2025-01-01');
             $table->string('fiscal_year_mode', 10)->default('simple'); // simple | managed
 
-            // Numérotation des documents
-            $table->string('numbering_strategy', 20)->default('yearly_reset'); // yearly_reset | continuous
-            $table->string('doc_prefix_sale', 10)->default('FAC');
-            $table->string('doc_prefix_proforma', 10)->default('PRO');
-            $table->string('doc_prefix_delivery', 10)->default('BL');
+            // Numérotation des documents (ADR-006) : les préfixes de vente, proforma et bon de livraison
+            // sont par entrepôt (warehouses.prefix_*) ; seul le bon de commande est par organisation.
+            $table->string('numbering_strategy', 20)->default('yearly_reset'); // yearly_reset | continuous (non codé en v1)
             $table->string('doc_prefix_purchase', 10)->default('BC');
-            $table->unsignedTinyInteger('sequence_padding')->default(6);
+            $table->unsignedTinyInteger('doc_year_format')->default(4);     // année dans le numéro : 2 | 4
+            $table->unsignedTinyInteger('doc_counter_width')->default(6);   // largeur du compteur : 4 à 8
 
             // Stock
             $table->string('low_stock_threshold_mode', 10)->default('global'); // global | per_item
             $table->decimal('low_stock_threshold', 15, 4)->nullable();
+
+            // Ventes : plafond de remise par ligne, en % du brut (0 = remises désactivées)
+            $table->decimal('max_line_discount_percent', 5, 2)->default(0);
 
             // Fonctionnalités
             $table->boolean('barcode_scanner_enabled')->default(true);
@@ -49,7 +55,6 @@ return new class extends Migration
             // Impression
             $table->json('document_header')->nullable(); // logo, adresse, identité
             $table->json('document_footer')->nullable(); // mentions légales, RIB, slogan
-            $table->string('template_name', 50)->default('default');
 
             $table->timestamps();
             $table->softDeletes();

@@ -34,17 +34,12 @@ class OrganisationSeeder extends Seeder
                 'fiscal_year_start' => now()->startOfYear()->toDateString(),
                 'fiscal_year_mode' => 'simple',
                 'numbering_strategy' => 'yearly_reset',
-                'doc_prefix_sale' => 'FAC',
-                'doc_prefix_proforma' => 'PRO',
-                'doc_prefix_delivery' => 'BL',
                 'doc_prefix_purchase' => 'BC',
-                'sequence_padding' => 6,
                 'low_stock_threshold_mode' => 'global',
                 'low_stock_threshold' => 5,
                 'barcode_scanner_enabled' => true,
                 'thermal_print_logo' => true,
                 'import_export_enabled' => true,
-                'template_name' => 'default',
             ]
         );
 
@@ -88,6 +83,9 @@ class OrganisationSeeder extends Seeder
                 'organisation_id' => $org->id,
                 'name' => 'Dépôt Principal',
                 'is_active' => true,
+                'prefix_sale' => 'FAC',
+                'prefix_proforma' => 'PRO',
+                'prefix_delivery' => 'BL',
             ]
         );
 

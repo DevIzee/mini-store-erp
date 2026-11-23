@@ -225,7 +225,7 @@ UNIQUE (organisation_id, document_type, scope_id, year)
 #### `currencies`
 
 ```
-code                    CHAR(3) PK     -- 'XOF'
+code                    VARCHAR(3) PK     -- 'XOF'
 name                    VARCHAR(100)   NOT NULL
 symbol                  VARCHAR(10)    NOT NULL   -- 'F CFA'
 decimals                TINYINT        NOT NULL   DEFAULT 0   -- décimales d'affichage et d'arrondi (0 pour XOF)

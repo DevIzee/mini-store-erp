@@ -23,13 +23,12 @@ class Organisation extends Model
         'currency_code', 'timezone', 'language',
         'fiscal_year_start', 'fiscal_year_mode',
         'numbering_strategy',
-        'doc_prefix_sale', 'doc_prefix_proforma',
-        'doc_prefix_delivery', 'doc_prefix_purchase',
-        'sequence_padding',
+        'doc_prefix_purchase', 'doc_year_format', 'doc_counter_width',
+        'max_line_discount_percent',
         'default_tax_id',
         'low_stock_threshold_mode', 'low_stock_threshold',
         'barcode_scanner_enabled', 'thermal_print_logo', 'import_export_enabled',
-        'document_header', 'document_footer', 'template_name',
+        'document_header', 'document_footer',
     ];
 
     protected $casts = [
@@ -40,7 +39,9 @@ class Organisation extends Model
         'document_header' => 'array',
         'document_footer' => 'array',
         'low_stock_threshold' => 'decimal:4',
-        'sequence_padding' => 'integer',
+        'doc_year_format' => 'integer',
+        'doc_counter_width' => 'integer',
+        'max_line_discount_percent' => 'decimal:2',
     ];
 
     /**
@@ -112,6 +113,11 @@ class Organisation extends Model
     public function taxes(): HasMany
     {
         return $this->hasMany(Tax::class);
+    }
+
+    public function currency(): BelongsTo
+    {
+        return $this->belongsTo(Currency::class, 'currency_code', 'code');
     }
 
     public function defaultTax(): BelongsTo

@@ -14,6 +14,12 @@ return new class extends Migration
             $table->string('name');
             $table->text('address')->nullable();
             $table->boolean('is_active')->default(true);
+
+            // Préfixes de numérotation (ADR-006) : lettres A–Z, 1 à 10 caractères (validés à la saisie).
+            $table->string('prefix_sale', 10);
+            $table->string('prefix_proforma', 10);
+            $table->string('prefix_delivery', 10);
+
             $table->timestamps();
             $table->softDeletes();
 

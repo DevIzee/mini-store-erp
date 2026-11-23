@@ -86,7 +86,12 @@ class TenantIsolationTest extends TestCase
         $org = Organisation::factory()->create();
         app()->instance('tenant_id', $org->id);
 
-        $warehouse = Warehouse::create(['name' => 'Dépôt auto']);
+        $warehouse = Warehouse::create([
+            'name' => 'Dépôt auto',
+            'prefix_sale' => 'FAC',
+            'prefix_proforma' => 'PRO',
+            'prefix_delivery' => 'BL',
+        ]);
 
         $this->assertSame($org->id, $warehouse->organisation_id);
     }

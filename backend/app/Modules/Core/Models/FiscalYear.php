@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class FiscalYear extends Model
 {
@@ -35,11 +34,6 @@ class FiscalYear extends Model
     public function organisation(): BelongsTo
     {
         return $this->belongsTo(Organisation::class);
-    }
-
-    public function documentSequences(): HasMany
-    {
-        return $this->hasMany(DocumentSequence::class);
     }
 
     // ─── Scopes ───────────────────────────────────────────────────────────────

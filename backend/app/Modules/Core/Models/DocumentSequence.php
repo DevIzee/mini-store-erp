@@ -13,15 +13,16 @@ class DocumentSequence extends Model
 
     public $timestamps = false;
 
-    public $incrementing = false;
-
-    protected $primaryKey = null;  // Clé primaire composite gérée en SQL brut
-
     protected $fillable = [
-        'organisation_id', 'document_type', 'fiscal_year_id', 'last_value',
+        'organisation_id', 'document_type', 'scope_id', 'year',
+        'prefix', 'year_format', 'counter_width', 'last_value',
     ];
 
     protected $casts = [
+        'scope_id' => 'integer',
+        'year' => 'integer',
+        'year_format' => 'integer',
+        'counter_width' => 'integer',
         'last_value' => 'integer',
     ];
 
@@ -30,10 +31,5 @@ class DocumentSequence extends Model
     public function organisation(): BelongsTo
     {
         return $this->belongsTo(Organisation::class);
-    }
-
-    public function fiscalYear(): BelongsTo
-    {
-        return $this->belongsTo(FiscalYear::class);
     }
 }

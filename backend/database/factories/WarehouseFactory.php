@@ -21,6 +21,11 @@ class WarehouseFactory extends Factory
             // Unique par organisation (contrainte UNIQUE organisation_id + name).
             'name' => fake()->unique()->bothify('Depot_####'),
             'is_active' => true,
+
+            // Préfixes de numérotation (lettres A–Z) : distincts, sans collision d'une ligne à l'autre.
+            'prefix_sale' => strtoupper(fake()->unique()->lexify('??????')),
+            'prefix_proforma' => strtoupper(fake()->unique()->lexify('??????')),
+            'prefix_delivery' => strtoupper(fake()->unique()->lexify('??????')),
         ];
     }
 }

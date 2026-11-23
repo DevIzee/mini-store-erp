@@ -19,6 +19,7 @@ class Warehouse extends Model
 
     protected $fillable = [
         'organisation_id', 'name', 'address', 'is_active',
+        'prefix_sale', 'prefix_proforma', 'prefix_delivery',
     ];
 
     protected $casts = [
