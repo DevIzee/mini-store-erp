@@ -11,7 +11,7 @@ Micro-ERP SaaS léger pour PME en Afrique de l'Ouest (Togo, UEMOA). Stack : Lara
 
 - Domaine clarifié et documenté. Conception faite : `system-design.md`, ADR-001 à 005, `PRODUCT.md`, `DESIGN.md`.
 - **Module Core (backend) : socle codé ET testé** — multi-tenancy, auth Sanctum, permissions, taxes, plans/abonnements/paiements, seeders. **37 tests verts.** **Batches 6 et 7 terminés** (tests Core ; enveloppe d'API unifiée + i18n des messages).
-- **Revue du projet menée en Session 6** : décisions consignées dans l'ADR-006 (§4 ter). Prochaine étape immédiate : appliquer les blocs de `docs-updates-session6.md` (le propriétaire pour `context.md`), puis **Batch 8** (§8). Ensuite : dettes restantes (§7), controllers Core, module Plateforme (SuperAdmin), Catalogue, Ventes.
+- **Revue du projet menée en Session 6** : décisions consignées dans l'ADR-006 (§4 ter). Les documents (`context.md`, `system-design.md`, `PRODUCT.md`, README, ADR-001/005) sont alignés sur l'ADR-006 (Session 6). **Batch 8a terminé (MySQL, 37 tests verts).** Prochaine étape immédiate : **tranche 8b (`Money`)**, voir §8. Ensuite : dettes restantes (§7), controllers Core, module Plateforme (SuperAdmin), Catalogue, Ventes.
 - Synchronisation repo : les changements de la Session 5 ont été commités par le propriétaire au début de la Session 6. Vérifier `git status` au besoin.
 
 ## 3. Documents de référence
@@ -57,7 +57,7 @@ Détail dans `context.md`. À garder en tête :
 
 ## 4 ter. Décisions de la revue de la Session 6 (ADR-006 — ne pas remettre en question)
 
-Détail complet dans `docs/adr/ADR-006-numerotation-devise-modeles-logos.md` ; blocs de mise à jour des autres documents dans `docs-updates-session6.md` (à appliquer puis supprimer). **Seuls l'ADR-006 et ce fichier sont à jour : `context.md`, `system-design.md`, `PRODUCT.md` et les README décrivent encore l'ancien état tant que les blocs ne sont pas appliqués.**
+Détail complet dans `docs/adr/ADR-006-numerotation-devise-modeles-logos.md`. `context.md`, `system-design.md`, `PRODUCT.md`, les README et les ADR-001/005 ont été alignés sur ces décisions en Session 6. **Exception volontaire** : la 50e permission `sales.override_price_limits` est dans `context.md` mais pas encore dans l'ADR-003, `PermissionSeeder` ni `lang/` : elle y sera ajoutée avec le module Ventes (puis relancer la comparaison `context.md` / ADR-003 / seeders).
 
 - **Numéro** : `{PRÉFIXE}-{AA|AAAA}-{MM}-{COMPTEUR}` stocké avec tirets, affiché sans. Série = (organisation, type, entrepôt ou organisation, année civile). Compteur remis à 1 chaque année, jamais chaque mois ; format figé à la création de la série (changement de préfixe possible seulement en début d'année) ; préfixe par entrepôt (obligatoire à la création) ; pas de pas d'incrémentation > 1 ; date du jour non modifiable.
 - **Proforma / vente** : tables séparées ; `invoices` supprimée (numéro = `sales.reference`) ; lien `proformas.converted_sale_id`, `sales.proforma_id` supprimé ; même modèle d'impression pour facture et proforma, proforma en A4 uniquement.
@@ -65,7 +65,7 @@ Détail complet dans `docs/adr/ADR-006-numerotation-devise-modeles-logos.md` ; b
 - **Devise** : XOF, jamais de mélange dans une organisation ; table `currencies` + `Money` pour l'extension future ; pas de `exchange_rate`.
 - **Impression** : pages en code front imprimées par le navigateur, 5 emplacements de modèles, registre `document_templates` géré par le SuperAdmin, choix par organisation (`document_layouts`), repli sur le modèle par défaut ; 2 logos (en-tête, pied) par envoi de fichier uniquement.
 - **Article** : `reference` + groupe obligatoires pour un produit seulement ; `item_group_id` facultatif ; `Uncategorised` = groupe de repli caché mais accepté ; type immuable ; rapports par groupe sans services + rapport services.
-- **Environnement** : MySQL 8+ (prod, dev et tests), PHP 8.3+.
+- **Environnement** : MySQL en dev, tests et prod (SQLite abandonné) ; code portable vers PostgreSQL (règles dans l'ADR-006 §10).
 
 ## 5. État du code — module Core
 
@@ -136,13 +136,13 @@ Mot de passe de test : voir `OrganisationSeeder` (non recopié ici).
 14. **`message` des actions asynchrones** : règle d'`agent_instructions` (clé i18n traduite par le front) à appliquer avec `ImportExportController` ; ne concerne pas les erreurs, localisées par le back.
 15. **Correction d'`agent_instructions.md`** (messages d'erreur localisés par le back, champ `errors`, `SetLocale`) : proposée en Session 6 ; vérifier qu'elle est commitée.
 16. **`docs/site` (skill `project-docs`) non maintenu** pour les batchs 6 et 7 : à rattraper (enveloppe d'API et codes d'erreur, résolution de la langue, lancement des tests) en même temps que les pages du Batch 8.
-17. **Alignement des documents sur l'ADR-006** : blocs prêts dans `docs-updates-session6.md` (context.md, system-design.md, PRODUCT.md, README, ADR-001). Alignement PostgreSQL → MySQL à confirmer par le propriétaire.
+17. ~~Alignement des documents sur l'ADR-006~~ — **fait** (Session 6). MySQL confirmé partout (développement, tests, production). Reste : `context.md` annonce 9 rapports et 50 permissions ; `PRODUCT.md` a été corrigé pour les 9 rapports.
 18. **Validation comptable** (ADR-006, « Points ouverts ») : TVA arrondie par taux, série par entrepôt, continuité de la série des ventes. Avant la mise en production, pas avant le Batch 8.
 
 ## 8. Prochaine étape
 
 1. **Batch 8 — fondations de la revue (ADR-006), dans cet ordre** (RED → GREEN, une tranche à la fois ; migrations modifiées en place + `migrate:fresh`, rien n'est déployé) :
-   - **8a** MySQL local : `.env.example`, `phpunit.xml` (MySQL, base de test séparée), les 37 tests verts sur MySQL.
+   - ~~**8a**~~ **fait** : MySQL local (`.env`, `.env.example`, `phpunit.xml` → base `mini_store_erp_test`), 37 tests verts.
    - **8b** `Money` : vérifier l'API de `brick/math` dans `vendor/`, `composer require brick/math:^0.14` (déclaration explicite), service + tests d'arrondi HALF_UP.
    - **8c** `currencies` + `organisations.currency_code` FK (XOF seul), modèle, seed, tests.
    - **8d** Numérotation : migrations (`document_sequences`, `warehouses.prefix_*`, colonnes d'`organisations`), réécriture de `DocumentNumberingService` + tests (format, année/mois, remise à zéro annuelle, format figé, réservation du préfixe, course à la première série, concurrence à deux connexions). Factories et seeders suivent (préfixes d'entrepôt).
