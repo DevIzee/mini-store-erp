@@ -32,14 +32,14 @@ class Sale extends Model {
 ### Année Fiscale & Numérotation
 
 **FiscalYear**:
-A time-bounded accounting period with an explicit `status`. Acts as a temporal lock — no financial document (Sale, Invoice, StockEntry…) can be created, modified, or deleted in a `closed` FiscalYear. Checked by middleware before every write operation.
+Une période de comptabilité (en général une année) avec un `status` explicite. Elle sert de verrou dans le temps : aucun document financier (Sale, StockEntry, StockReconciliation, PurchaseOrder…) ne peut être créé, modifié ou supprimé dans un exercice `closed`. Contrôlé par un middleware avant chaque écriture financière, à la date du jour (fuseau de l'organisation). La suppression d'un proforma non converti est exemptée du verrou : il n'a aucun effet sur le stock ni sur les comptes.
 
 Key fields: `organisation_id`, `name` (ex: `"Exercice 2025"`), `starts_at`, `ends_at`, `status` (`open` | `closed`).
 
-Two modes, configurable per Organisation (`fiscal_year_mode`):
+Deux modes (`fiscal_year_mode`). Toutes les organisations sont en mode `simple` par défaut ; seul le SuperAdmin peut passer une organisation en `managed` :
 
-- `simple` — system auto-generates a single rolling FiscalYear from `fiscal_year_start`. No manual management needed. Good for small shops.
-- `managed` — Admin explicitly opens and closes FiscalYears. Enables audit-grade temporal locking. Recommended for accountant-heavy setups.
+- `simple` — tout est automatique. L'exercice est créé à la première écriture financière de la période (du dernier anniversaire de `fiscal_year_start` à la veille du suivant, nommé « Exercice AAAA »), et, dans la même transaction, les exercices précédents encore ouverts dont la date de fin est passée sont clos. Personne n'a rien à gérer.
+- `managed` — l'Admin ouvre et clôt lui-même les exercices (`fiscal_years.manage`). Sans exercice ouvert qui couvre la date, aucune écriture financière n'est possible (`FISCAL_YEAR_CLOSED`). Pour les organisations suivies par un comptable.
 
 **DocumentSequence**:
 Compteur isolé qui produit les numéros de documents (voir ADR-006). Une **série** = (Organisation, type de document, portée, année civile). La portée est l'entrepôt pour la vente, le proforma et le bon de livraison, et l'organisation pour le bon de commande. Accès exclusif via `DocumentNumberingService` avec `lockForUpdate()` dans la transaction de création du document : le numéro est pris en dernière étape, donc aucun trou en cas d'échec.
@@ -59,7 +59,7 @@ Règles :
 - Un préfixe est refusé s'il est déjà utilisé, pour le même type de document, par une autre portée de la même organisation.
 - La date d'un document est toujours celle du jour, non modifiable (pas d'antidatage). Une vente n'est jamais supprimable ; un proforma supprimé laisse un trou dans la série `PRO` (attendu).
 
-Design principle: both `fiscal_year_mode` and `numbering_strategy` are Organisation-level settings. Upgrading from `simple` to `managed`, or changing numbering strategy, requires no code change — only a config update.
+Principe de conception : `fiscal_year_mode` et `numbering_strategy` sont des réglages de l'organisation. Passer de `simple` à `managed` (SuperAdmin) ou changer la stratégie de numérotation ne demande aucun changement de code, seulement un changement de réglage.
 
 **BarcodeScanner** (composant UI réutilisable):
 A reusable UI component that identifies an Item by its `barcode` field. Available in the following contexts:
@@ -104,7 +104,7 @@ Conversion to Sale: any user with access to the Proforma's Warehouse can convert
 
 A Proforma converted into a Sale can no longer be deleted or converted again. An unconverted Proforma is deleted permanently, traced in the `Activity_Log`.
 
-À la conversion, la vente reçoit un numéro de la série de vente de l'entrepôt du proforma et la date du jour, et le proforma est lié à la vente (`converted_sale_id`). Un proforma est une entité distincte de la vente (tables séparées) : il n'a aucun effet sur le stock, il peut être supprimé tant qu'il n'est pas converti, et il a sa propre série de numéros (`PRO`). La facture et le proforma partagent le même modèle d'impression, avec des éléments affichés ou masqués selon le document ; le proforma s'imprime en A4 uniquement.
+À la conversion, la vente reçoit un numéro de la série de vente de l'entrepôt du proforma et la date du jour, et le proforma est lié à la vente (`converted_sale_id`). Un proforma est une entité distincte de la vente (tables séparées) : il n'a aucun effet sur le stock, il peut être supprimé tant qu'il n'est pas converti, et il a sa propre série de numéros (`PRO`). La facture et le proforma partagent le même modèle d'impression, avec des éléments affichés ou masqués selon le document ; le proforma s'imprime en A4 uniquement. La suppression d'un proforma non converti n'est pas bloquée par la clôture de l'exercice (aucun effet sur le stock ni sur les comptes) ; sa création passe en revanche par le contrôle de l'exercice, comme tout document.
 
 _Avoid_: Quote, Estimate, Order
 
@@ -260,7 +260,7 @@ Operator → Lead_Operator → Manager → Admin
 - Permissions (rule 2): a user can only see and grant the permissions linked to roles of a **strictly lower** hierarchy level than their own (the default permissions of those roles, from the default matrix). A Manager only sees and grants those of `Operator` and `Lead_Operator`; the Admin those of `Operator`, `Lead_Operator` and `Manager`. Permissions specific to one's own role (e.g. `users.*` and `roles.update` for the Manager, `organisation.settings` for the Admin) are never passed down.
 - The `Admin` role can never be assigned to another user (one Admin per Organisation). A user created by a Manager or Admin is assigned to one Warehouse (`Operator` / `Lead_Operator`), chosen among the Organisation's Warehouses.
 - Roles are shared by the whole Organisation: changing a role's permissions applies to every user holding it and invalidates their active sessions. Every change is recorded in the `Permission_Log` (who, what changed, when).
-- `SuperAdmin` scope (v1: a single developer account): creates subscription plans, assigns them, manages Organisations and their Admin (role and permissions included). It does not manage day-to-day users: that is done by the Admin and Managers of each Organisation.
+- `SuperAdmin` scope (v1: a single developer account): creates subscription plans, assigns them, manages Organisations (including switching their fiscal year mode to `managed`) and their Admin (role and permissions included). It does not manage day-to-day users: that is done by the Admin and Managers of each Organisation.
 
 **User Profile** (accessible to every user regardless of role, no permission required):
 
@@ -375,9 +375,11 @@ Unified module — user selects the entity to import or export (Item, Customer, 
 Two strictly separated levels — no overlap, no delegation.
 
 **Organisation settings** (Admin only):
-Identité de l'entreprise (nom, forme juridique, IFU, RCCM, adresse, téléphone, email), deux logos (en-tête, pied de page ; envoi de fichier uniquement), devise (XOF, non modifiable dès qu'un document existe), fuseau horaire, langue par défaut, `fiscal_year_mode`, `numbering_strategy` (en v1, seule la remise à zéro annuelle est codée), format de numérotation (année sur 2 ou 4 chiffres, largeur du compteur de 4 à 8, préfixe du bon de commande), taxe par défaut, `low_stock_threshold_mode`, `barcode_scanner_enabled`, `thermal_print_logo`, en-tête et pied de page (textes), choix des modèles d'impression par emplacement et des éléments affichés (en-tête, pied de page), plafond de remise par ligne (`max_line_discount_percent`, 0 par défaut), abonnement (consultation seule).
+Identité de l'entreprise (nom, forme juridique, IFU, RCCM, adresse, téléphone, email), deux logos (en-tête, pied de page ; envoi de fichier uniquement), devise (XOF, non modifiable dès qu'un document existe), fuseau horaire, langue par défaut, `numbering_strategy` (en v1, seule la remise à zéro annuelle est codée), format de numérotation (année sur 2 ou 4 chiffres, largeur du compteur de 4 à 8, préfixe du bon de commande), taxe par défaut, `low_stock_threshold_mode`, `barcode_scanner_enabled`, `thermal_print_logo`, en-tête et pied de page (textes), choix des modèles d'impression par emplacement et des éléments affichés (en-tête, pied de page), plafond de remise par ligne (`max_line_discount_percent`, 0 par défaut), abonnement (consultation seule).
 
 Les préfixes de numérotation de la vente, du proforma et du bon de livraison ne sont **pas** des paramètres de l'organisation : ils se règlent **par entrepôt** (obligatoires à la création de l'entrepôt, lettres A–Z, 1 à 10 caractères).
+
+Le mode d'exercice fiscal (`fiscal_year_mode`) n'est pas un réglage de l'Admin : `simple` par défaut, seul le SuperAdmin peut passer l'organisation en `managed`.
 
 **User Profile** (every user, always accessible regardless of role, no permission required):
 Language, password, email/phone, account recovery settings, UI preferences (theme colours, display density, etc.).
@@ -552,16 +554,16 @@ Note: `sales.delete` n'existe pas — une Sale validée est permanente et irrév
 
 **Configuration**
 
-| Permission              | Description                                                                                            |
-| ----------------------- | ------------------------------------------------------------------------------------------------------ |
-| `organisation.settings` | Modifier les paramètres de l'Organisation (Admin uniquement, verrouillé)                               |
-| `warehouses.read`       | Voir les Warehouses (scoped warehouse pour Operator/Lead_Operator)                                     |
-| `warehouses.create`     | Créer un Warehouse (Admin uniquement)                                                                  |
-| `warehouses.update`     | Modifier un Warehouse (Admin uniquement)                                                               |
-| `fiscal_years.manage`   | Ouvrir et fermer un exercice fiscal (Admin uniquement)                                                 |
-| `taxes.manage`          | Gérer les taxes et types de taxe : créer, modifier, désactiver, supprimer, importer (Manager et Admin) |
-| `alerts.read`           | Voir les alertes de stock bas (scoped warehouse)                                                       |
-| `alerts.dismiss`        | Marquer une alerte de stock bas comme lue (scoped warehouse)                                           |
+| Permission              | Description                                                                                                                               |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `organisation.settings` | Modifier les paramètres de l'Organisation (Admin uniquement, verrouillé)                                                                  |
+| `warehouses.read`       | Voir les Warehouses (scoped warehouse pour Operator/Lead_Operator)                                                                        |
+| `warehouses.create`     | Créer un Warehouse (Admin uniquement)                                                                                                     |
+| `warehouses.update`     | Modifier un Warehouse (Admin uniquement)                                                                                                  |
+| `fiscal_years.manage`   | Ouvrir et fermer un exercice fiscal (Admin uniquement ; utile seulement en mode `managed`, l'exercice étant automatique en mode `simple`) |
+| `taxes.manage`          | Gérer les taxes et types de taxe : créer, modifier, désactiver, supprimer, importer (Manager et Admin)                                    |
+| `alerts.read`           | Voir les alertes de stock bas (scoped warehouse)                                                                                          |
+| `alerts.dismiss`        | Marquer une alerte de stock bas comme lue (scoped warehouse)                                                                              |
 
 **Permissions par rôle par défaut :**
 

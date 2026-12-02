@@ -129,7 +129,18 @@ Deux images par organisation (`organisations.logo_header_path`, `logo_footer_pat
 
 La vente (et le proforma) conserve une copie de l'identité du vendeur (organisation et entrepôt) et du client (colonnes JSON `seller_snapshot`, `customer_snapshot`) ; chaque ligne conserve sa désignation (`item_name`) et sa taxe (`tax_rate`, `tax_type_name`). Une réimpression ne change jamais un document émis.
 
-### 10. Environnement
+### 10. Exercice fiscal
+
+L'exercice est un verrou dans le temps (aucune écriture financière dans un exercice clos). Il ne participe **pas** à la numérotation : la série est liée à l'année **civile**.
+
+- **Mode `simple` par défaut** pour toutes les organisations ; seul le SuperAdmin peut passer une organisation en `managed`.
+- **Mode `simple`** : l'exercice est créé à la première écriture financière de la période (du dernier anniversaire de `fiscal_year_start` à la veille du suivant, nommé « Exercice AAAA » ; un 29 février devient le 28), et, dans la même transaction, tous les exercices précédents encore ouverts dont la date de fin est passée sont clos. Pas de tâche planifiée : l'hébergement visé est modeste (ADR-005) et un cron arrêté bloquerait les ventes.
+- **Mode `managed`** : l'Admin ouvre et clôt les exercices (`fiscal_years.manage`) ; sans exercice ouvert qui couvre la date, aucune écriture financière n'est possible (`FISCAL_YEAR_CLOSED`).
+- Un exercice **clos** qui couvre la date reste un refus : on ne crée pas d'exercice par-dessus.
+- La **suppression d'un proforma non converti** n'est pas bloquée par la clôture (aucun effet sur le stock ni sur les comptes) ; sa création passe par le contrôle.
+- La date d'un document est toujours celle du jour : la clôture protège les données déjà existantes, elle ne bloque pas les nouvelles ventes d'une nouvelle période.
+
+### 11. Environnement
 
 Production : **MySQL 8+**, PHP 8.3+. Développement et tests sur **MySQL local** (base de test séparée) : SQLite ignore `lockForUpdate` et n'a pas les mêmes règles de casse et de clés étrangères. La concurrence de la numérotation se teste avec deux connexions (à valider à l'écriture du test).
 

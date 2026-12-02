@@ -102,7 +102,7 @@ currency_code           VARCHAR(3)     NOT NULL   DEFAULT 'XOF'     FK → curre
 timezone                VARCHAR(100)   NOT NULL   DEFAULT 'Africa/Abidjan'
 language                VARCHAR(10)    NOT NULL   DEFAULT 'fr'
 fiscal_year_start       DATE           NOT NULL   -- date de début (jour+mois utilisés)
-fiscal_year_mode        VARCHAR(10)    NOT NULL   DEFAULT 'simple'    -- 'simple' | 'managed'
+fiscal_year_mode        VARCHAR(10)    NOT NULL   DEFAULT 'simple'    -- 'simple' (automatique, défaut) | 'managed' (modifiable par le SuperAdmin uniquement)
 numbering_strategy      VARCHAR(20)    NOT NULL   DEFAULT 'yearly_reset' -- 'yearly_reset' | 'continuous'
 doc_prefix_purchase     VARCHAR(10)    NOT NULL   DEFAULT 'BC'   -- préfixe du bon de commande (série par organisation)
 doc_year_format         TINYINT        NOT NULL   DEFAULT 4      -- année dans le numéro : 2 | 4 chiffres
@@ -202,6 +202,8 @@ INDEX (organisation_id, status)
 INDEX (organisation_id, starts_at, ends_at)
 UNIQUE (organisation_id, name)
 ```
+
+> En mode `simple`, les exercices sont créés et clos automatiquement par `CheckFiscalYear` ; en mode `managed`, l'Admin les ouvre et les clôt (`fiscal_years.manage`).
 
 #### `document_sequences`
 
@@ -1075,9 +1077,12 @@ CheckFiscalYear middleware (routes financières POST/PUT/DELETE)
   → date du jour = date dans le fuseau de l'organisation
   → mode 'simple' : si aucun exercice ne couvre cette date → crée l'exercice (à partir de fiscal_year_start)
   → mode 'managed' : l'exercice doit déjà exister et couvrir la date
+  → si un exercice clos couvre la date (et aucun ouvert) → 422, aucun nouvel exercice n'est créé
   → si aucun exercice ouvert ne couvre la date → retourne 422 FISCAL_YEAR_CLOSED
   → injecte current_fiscal_year_id dans la requête
 ```
+
+> Pas de tâche planifiée : l'ouverture et la clôture se font à la première écriture financière de la nouvelle période, donc rien ne peut tomber en panne. La suppression d'un proforma non converti est exemptée de ce contrôle (aucun effet sur le stock ni sur les comptes).
 
 ### 5.3 Génération de numéro de document
 
@@ -1182,6 +1187,7 @@ ConvertProformaAction::execute($proforma)
 | Pas de table `invoices`                                                                       | Le numéro de facture est `sales.reference` ; la facture est l'impression d'une vente (ADR-006).                                                 |
 | TVA calculée par taux, totaux dans `sale_tax_totals` / `proforma_tax_totals`                  | La somme des TVA de lignes peut différer de la TVA par taux ; une seule source pour le pied de facture.                                         |
 | Série de numéros par entrepôt, type et année civile                                           | Préfixe par entrepôt ; format figé dans la série ; aucun trou (numéro pris dans la transaction).                                                |
+| Exercice automatique en mode `simple`                                                         | Création et clôture à la première écriture de la période (pas de tâche planifiée) ; `managed` réservé au SuperAdmin.                            |
 | Service `Money` unique pour tous les arrondis                                                 | Aucune décimale écrite en dur ; extension à d'autres devises sans toucher au code des ventes.                                                   |
 | `item_group_id` nullable                                                                      | Un service n'a pas de groupe ; la règle « produit : groupe obligatoire » est appliquée par le serveur.                                          |
 | `seller_snapshot` / `customer_snapshot` et `item_name` sur les documents                      | Une réimpression ne change jamais un document émis.                                                                                             |
