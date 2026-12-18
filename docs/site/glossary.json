@@ -1,0 +1,58 @@
+{
+  "adr": {
+    "fr": "ADR : fiche courte qui consigne une décision d’architecture, ses alternatives et ses conséquences.",
+    "en": "ADR: a short record of an architecture decision, its alternatives and consequences."
+  },
+  "multi-tenant": {
+    "fr": "Multi-tenant : une seule application sert plusieurs organisations clientes, avec des données isolées.",
+    "en": "Multi-tenant: one application serves several customer organizations, with isolated data."
+  },
+  "organisation": {
+    "fr": "Organisation : l'entreprise cliente qui utilise l'application (appelée « tenant » dans le code). Ses données sont isolées de celles des autres."
+  },
+  "entrepot": {
+    "fr": "Entrepôt : lieu de stock ou point de vente d'une organisation (`Warehouse` dans le code). Il porte les préfixes de numérotation."
+  },
+  "article": {
+    "fr": "Article : produit ou service vendable (`Item` dans le code)."
+  },
+  "produit": {
+    "fr": "Produit : article physique, géré en stock, avec référence, groupe et prix d'achat."
+  },
+  "service": {
+    "fr": "Service : article immatériel, sans stock, sans référence ni groupe obligatoires."
+  },
+  "vente": {
+    "fr": "Vente : opération de caisse validée, définitive, qui retire du stock (`Sale`). Son numéro est celui de la facture."
+  },
+  "proforma": {
+    "fr": "Proforma : offre de prix envoyée au client avant achat, sans effet sur le stock, convertible en vente."
+  },
+  "facture": {
+    "fr": "Facture : document imprimé d'une vente. Elle n'a pas de table propre : son numéro est celui de la vente."
+  },
+  "serie": {
+    "fr": "Série : compteur de numérotation propre à une organisation, un type de document, une portée (entrepôt ou organisation) et une année."
+  },
+  "exercice fiscal": {
+    "fr": "Exercice fiscal : période de comptabilité, ouverte ou close ; une période close n'accepte plus d'écriture financière."
+  },
+  "role": {
+    "fr": "Rôle : ensemble de permissions. Quatre rôles par défaut : Operator, Lead_Operator, Manager, Admin."
+  },
+  "permission": {
+    "fr": "Permission : droit atomique, nommé `ressource.action` (par exemple `sales.create`)."
+  },
+  "superadmin": {
+    "fr": "SuperAdmin : compte de l'équipe de la plateforme, hors des organisations ; il gère forfaits, abonnements et organisations."
+  },
+  "forfait": {
+    "fr": "Forfait : offre d'abonnement du catalogue de la plateforme (Starter, Pro, Enterprise), avec ses limites (`Plan`)."
+  },
+  "abonnement": {
+    "fr": "Abonnement : souscription d'une organisation à un forfait, avec une copie figée du forfait (`Subscription`)."
+  },
+  "reconciliation de stock": {
+    "fr": "Réconciliation de stock : correction du stock d'un entrepôt à partir d'un comptage physique, irréversible une fois validée."
+  }
+}

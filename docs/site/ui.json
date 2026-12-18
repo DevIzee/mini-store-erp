@@ -1,0 +1,16 @@
+{
+  "fr": { "copied": "Copié", "copied_md": "Page copiée en Markdown", "link_copied": "Lien copié", "copy_page": "Copier la page", "copy_md": "Copier la page en Markdown (pour les IA)", "view_md": "Voir la page en Markdown (nouvel onglet)", "copy_link": "Copier le lien", "more": "Plus d’options",
+    "search_ph": "Rechercher ou taper une commande…", "search_btn": "Rechercher…", "nothing": "Aucun résultat. Essayez d’autres mots.", "hint_nav": "↑↓ naviguer", "hint_open": "↵ ouvrir", "hint_close": "Échap fermer", "actions": "Actions", "pages": "Pages",
+    "theme_dark": "Passer en mode sombre", "theme_light": "Passer en mode clair", "switch_lang": "Changer de langue", "version": "Version", "section": "Section", "latest": "dernière", "on_this_page": "Sur cette page", "edit_page": "Modifier cette page sur Git",
+    "updated": "Mis à jour le", "verified": "Vérifié le", "stale": "À revoir, vérifié le", "old_version": "Vous consultez une ancienne version de la documentation.", "go_latest": "Voir la dernière version", "go_version": "Aller à la version", "translation_soon": "Traduction à venir : cette page s’affiche dans la langue par défaut.",
+    "prev": "Précédent", "next": "Suivant", "menu": "Menu", "repo": "Dépôt Git", "skip": "Aller au contenu", "not_found": "Page introuvable",
+    "callout.note": "Note", "callout.tip": "Astuce", "callout.warning": "Attention", "callout.danger": "Danger", "callout.critical": "Point critique",
+    "media.todo": "Image à fournir", "media.file": "Fichier :", "media.what": "À capturer :", "media.format": "Format : WebP, 1600 px de large maximum, moins de 200 Ko.", "mermaid.offline": "Schéma (affiché en texte hors ligne)" },
+  "en": { "copied": "Copied", "copied_md": "Page copied as Markdown", "link_copied": "Link copied", "copy_page": "Copy page", "copy_md": "Copy page as Markdown (for LLMs)", "view_md": "View page as Markdown (new tab)", "copy_link": "Copy link", "more": "More options",
+    "search_ph": "Search or type a command…", "search_btn": "Search…", "nothing": "No results. Try other words.", "hint_nav": "↑↓ navigate", "hint_open": "↵ open", "hint_close": "Esc close", "actions": "Actions", "pages": "Pages",
+    "theme_dark": "Switch to dark mode", "theme_light": "Switch to light mode", "switch_lang": "Change language", "version": "Version", "section": "Section", "latest": "latest", "on_this_page": "On this page", "edit_page": "Edit this page on Git",
+    "updated": "Updated on", "verified": "Verified on", "stale": "Needs review, verified on", "old_version": "You are viewing an older version of the documentation.", "go_latest": "Go to the latest version", "go_version": "Go to version", "translation_soon": "Translation coming soon: this page is shown in the default language.",
+    "prev": "Previous", "next": "Next", "menu": "Menu", "repo": "Git repository", "skip": "Skip to content", "not_found": "Page not found",
+    "callout.note": "Note", "callout.tip": "Tip", "callout.warning": "Warning", "callout.danger": "Danger", "callout.critical": "Critical point",
+    "media.todo": "Image to provide", "media.file": "File:", "media.what": "To capture:", "media.format": "Format: WebP, 1600 px wide at most, under 200 KB.", "mermaid.offline": "Diagram (shown as text offline)" }
+}

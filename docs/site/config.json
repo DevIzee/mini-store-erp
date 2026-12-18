@@ -1,0 +1,101 @@
+{
+  "name": "mini-store-erp",
+  "tagline": {
+    "fr": "Facturation simple et rapide pour les entreprises en croissance.",
+    "en": "Simple, fast invoicing for growing businesses."
+  },
+  "logo": "assets/logo.svg",
+  "languages": [
+    "fr"
+  ],
+  "defaultLang": "fr",
+  "defaultTheme": "light",
+  "private": true,
+  "requireAllLanguages": true,
+  "version": "0.1.0",
+  "updated": "2026-12-03",
+  "staleDays": 90,
+  "mermaidCdn": "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js",
+  "versions": [
+    {
+      "id": "v1",
+      "label": "v1.0",
+      "latest": true
+    }
+  ],
+  "footer": {
+    "columns": [
+      {
+        "title": {
+          "fr": "Documentation",
+          "en": "Documentation"
+        },
+        "links": [
+          {
+            "label": {
+              "fr": "Vue d’ensemble",
+              "en": "Overview"
+            },
+            "href": "page:start/overview"
+          },
+          {
+            "label": {
+              "fr": "Architecture",
+              "en": "Architecture"
+            },
+            "href": "page:architecture/overview"
+          },
+          {
+            "label": {
+              "fr": "Ajouter une fonctionnalité",
+              "en": "Add a feature"
+            },
+            "href": "page:dev/add-feature"
+          }
+        ]
+      },
+      {
+        "title": {
+          "fr": "Ressources",
+          "en": "Resources"
+        },
+        "links": [
+          {
+            "label": {
+              "fr": "Versions et feuille de route",
+              "en": "Versions and roadmap"
+            },
+            "href": "page:ops/changelog"
+          }
+        ]
+      },
+      {
+        "title": {
+          "fr": "Projet",
+          "en": "Project"
+        },
+        "links": [
+          {
+            "label": {
+              "fr": "Reprise du projet",
+              "en": "Taking over the project"
+            },
+            "href": "page:start/takeover"
+          },
+          {
+            "label": {
+              "fr": "Dépannage",
+              "en": "Troubleshooting"
+            },
+            "href": "page:ref/troubleshooting"
+          }
+        ]
+      }
+    ],
+    "social": [],
+    "legal": {
+      "fr": "© 2026 mini-store-erp. Documentation interne, ne pas diffuser.",
+      "en": "© 2026 mini-store-erp. Internal documentation, do not distribute."
+    }
+  }
+}

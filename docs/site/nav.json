@@ -1,0 +1,232 @@
+{
+  "v1": {
+    "sections": [
+      {
+        "id": "guide",
+        "title": {
+          "fr": "Guides",
+          "en": "Guides"
+        },
+        "groups": [
+          {
+            "id": "start",
+            "title": {
+              "fr": "Démarrer",
+              "en": "Get started"
+            },
+            "pages": [
+              {
+                "id": "start/overview",
+                "title": {
+                  "fr": "Vue d’ensemble",
+                  "en": "Overview"
+                }
+              },
+              {
+                "id": "start/takeover",
+                "title": {
+                  "fr": "Reprise du projet",
+                  "en": "Taking over the project"
+                }
+              },
+              {
+                "id": "start/install",
+                "title": {
+                  "fr": "Installation",
+                  "en": "Installation"
+                }
+              }
+            ]
+          },
+          {
+            "id": "architecture",
+            "title": {
+              "fr": "Architecture",
+              "en": "Architecture"
+            },
+            "pages": [
+              {
+                "id": "architecture/overview",
+                "title": {
+                  "fr": "Architecture globale",
+                  "en": "System architecture"
+                }
+              },
+              {
+                "id": "architecture/repo-structure",
+                "title": {
+                  "fr": "Structure du dépôt",
+                  "en": "Repository structure"
+                }
+              },
+              {
+                "id": "architecture/modules",
+                "title": {
+                  "fr": "Modules",
+                  "en": "Modules"
+                }
+              },
+              {
+                "id": "architecture/database",
+                "title": {
+                  "fr": "Base de données",
+                  "en": "Database"
+                }
+              }
+            ]
+          },
+          {
+            "id": "rules",
+            "title": {
+              "fr": "Règles métier",
+              "en": "Business rules"
+            },
+            "pages": [
+              {
+                "id": "rules/numbering",
+                "title": {
+                  "fr": "Numérotation des documents",
+                  "en": "Document numbering"
+                }
+              },
+              {
+                "id": "rules/proforma-vs-sale",
+                "title": {
+                  "fr": "Proforma ou vente ?",
+                  "en": "Proforma or sale?"
+                }
+              },
+              {
+                "id": "rules/currency-rounding",
+                "title": {
+                  "fr": "Devise et arrondis",
+                  "en": "Currency and rounding"
+                }
+              },
+              {
+                "id": "rules/fiscal-year",
+                "title": {
+                  "fr": "Exercice fiscal",
+                  "en": "Fiscal year"
+                }
+              },
+              {
+                "id": "rules/syscohada",
+                "title": {
+                  "fr": "Conformité comptable (SYSCOHADA)",
+                  "en": "Accounting compliance (SYSCOHADA)"
+                }
+              }
+            ]
+          },
+          {
+            "id": "dev",
+            "title": {
+              "fr": "Développement",
+              "en": "Development"
+            },
+            "pages": [
+              {
+                "id": "dev/backend",
+                "title": {
+                  "fr": "Back-end",
+                  "en": "Back end"
+                }
+              },
+              {
+                "id": "dev/frontend",
+                "title": {
+                  "fr": "Front-end, mobile et site",
+                  "en": "Front end, mobile and website"
+                }
+              },
+              {
+                "id": "dev/features",
+                "title": {
+                  "fr": "Fonctionnalités",
+                  "en": "Features"
+                }
+              },
+              {
+                "id": "dev/add-feature",
+                "title": {
+                  "fr": "Ajouter une fonctionnalité",
+                  "en": "Add a feature"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ref",
+        "title": {
+          "fr": "Référence",
+          "en": "Reference"
+        },
+        "groups": [
+          {
+            "id": "ref",
+            "title": {
+              "fr": "Référence",
+              "en": "Reference"
+            },
+            "pages": [
+              {
+                "id": "ref/dependencies",
+                "title": {
+                  "fr": "Dépendances",
+                  "en": "Dependencies"
+                }
+              },
+              {
+                "id": "ref/critical",
+                "title": {
+                  "fr": "Points critiques",
+                  "en": "Critical points"
+                }
+              },
+              {
+                "id": "ref/troubleshooting",
+                "title": {
+                  "fr": "Dépannage",
+                  "en": "Troubleshooting"
+                }
+              },
+              {
+                "id": "ref/glossary",
+                "title": {
+                  "fr": "Glossaire",
+                  "en": "Glossary"
+                }
+              }
+            ]
+          },
+          {
+            "id": "ops",
+            "title": {
+              "fr": "Exploitation",
+              "en": "Operations"
+            },
+            "pages": [
+              {
+                "id": "ops/deploy",
+                "title": {
+                  "fr": "Déploiement et accès",
+                  "en": "Deployment and access"
+                }
+              },
+              {
+                "id": "ops/changelog",
+                "title": {
+                  "fr": "Versions et feuille de route",
+                  "en": "Versions and roadmap"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
