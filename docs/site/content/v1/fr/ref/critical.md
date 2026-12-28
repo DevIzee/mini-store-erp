@@ -2,6 +2,7 @@
 updated: 2026-12-04
 verified: 2026-12-04
 ---
+
 Les endroits où une erreur coûte cher : fuite de données entre clients, montants faux, numéros de documents incohérents. Lisez cette page avant de toucher à l'un d'eux.
 
 :::critical À ne jamais contourner
@@ -48,6 +49,13 @@ Ces points protègent les données des clients et la valeur légale des document
 - **Point d'attention** : les permissions sont copiées en session à la connexion. Si les permissions d'un rôle changent, les sessions déjà ouvertes gardent les anciennes tant qu'on ne les invalide pas. L'invalidation est prévue mais **pas encore codée**.
 - **Règle** : le serveur vérifie toujours le droit. Cacher un bouton dans l'interface ne protège rien.
 
+## La limitation des tentatives de connexion
+
+- **Où** : `AppServiceProvider::configureRateLimiting()` et la route `POST /api/v1/auth/login` (middleware `throttle:login`).
+- **Si on le casse** : un attaquant peut essayer des mots de passe sans limite.
+- **Règles** : la clé du compteur est l'identifiant saisi (en minuscules) plus l'adresse IP, donc bloquer un compte ne bloque pas les autres. Toutes les tentatives comptent, réussies ou non. Le seuil vient de `AUTH_LOGIN_MAX_ATTEMPTS` (5 par minute par défaut), jamais écrit en dur.
+- **Comment vérifier** : `php artisan test --filter=LoginRateLimitTest`.
+
 ## Les migrations
 
 - Tant que rien n'est déployé, les migrations existantes sont modifiées en place puis la base est recréée (`php artisan migrate:fresh --seed`). **Après le premier déploiement, c'est interdit** : chaque changement devient une nouvelle migration qui ajoute des colonnes facultatives.
@@ -62,9 +70,8 @@ Ces points protègent les données des clients et la valeur légale des document
 
 Ces protections sont prévues mais absentes ; ne déployez pas sans elles.
 
-| Manque | Risque |
-|---|---|
-| Limitation du débit sur la connexion | Attaque par essais de mots de passe |
-| Configuration CORS | Appels à l'API depuis des sites non prévus |
+| Manque                                          | Risque                                          |
+| ----------------------------------------------- | ----------------------------------------------- |
+| Configuration CORS                              | Appels à l'API depuis des sites non prévus      |
 | Garde et liste blanche d'adresses du SuperAdmin | Accès non maîtrisé aux comptes de la plateforme |
-| Journaux d'audit | Aucune trace de qui a fait quoi |
+| Journaux d'audit                                | Aucune trace de qui a fait quoi                 |

@@ -2,15 +2,16 @@
 updated: 2026-12-04
 verified: 2026-12-04
 ---
+
 Vue d'ensemble des composants de mini-store-erp et de la façon dont une requête les traverse.
 
 ## Les trois composants
 
-| Composant | Technologie | Rôle |
-|---|---|---|
-| Interface (`frontend/`) | Vue 3 et Vite, application d'une seule page | Affiche les écrans selon les permissions de l'utilisateur |
-| API (`backend/`) | Laravel 13, routes sous `/api/v1/` | Applique les règles métier et les permissions |
-| Base de données | MySQL | Stocke toutes les données, partagées entre organisations mais isolées |
+| Composant               | Technologie                                 | Rôle                                                                  |
+| ----------------------- | ------------------------------------------- | --------------------------------------------------------------------- |
+| Interface (`frontend/`) | Vue 3 et Vite, application d'une seule page | Affiche les écrans selon les permissions de l'utilisateur             |
+| API (`backend/`)        | Laravel 13, routes sous `/api/v1/`          | Applique les règles métier et les permissions                         |
+| Base de données         | MySQL                                       | Stocke toutes les données, partagées entre organisations mais isolées |
 
 L'interface n'accède jamais à la base : tout passe par l'API. Elles sont destinées à tourner sur deux domaines distincts, d'où une configuration stricte des origines autorisées (CORS) à faire avant le déploiement.
 
@@ -38,7 +39,11 @@ Toutes les réponses de l'API ont la même forme.
 ```
 
 ```json title="Erreur"
-{ "success": false, "error": "FISCAL_YEAR_CLOSED", "message": "No open fiscal year. Create or open one before continuing." }
+{
+  "success": false,
+  "error": "FISCAL_YEAR_CLOSED",
+  "message": "No open fiscal year. Create or open one before continuing."
+}
 ```
 
 L'interface se fie au champ `error` (un code stable en majuscules), **jamais au texte de `message`**, qui est traduit selon la langue de l'utilisateur. Une erreur de validation ajoute un champ `errors` détaillé par champ.
@@ -71,7 +76,7 @@ Les numéros de documents, les arrondis, la devise et l'exercice fiscal suivent 
 
 ## Pas encore en place
 
-- La configuration CORS (origines autorisées) et la limitation du débit sur la connexion.
+- La configuration CORS (origines autorisées).
 - La garde séparée du SuperAdmin, avec liste blanche d'adresses IP.
 - Les journaux d'audit (qui a fait quoi, connexions).
 - L'invalidation des sessions quand les permissions d'un rôle changent.

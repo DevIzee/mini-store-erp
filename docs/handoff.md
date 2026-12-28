@@ -10,19 +10,19 @@ Micro-ERP SaaS léger pour PME en Afrique de l'Ouest (Togo, UEMOA). Stack : Lara
 ## 2. Statut
 
 - Domaine clarifié et documenté. Conception faite : `system-design.md`, ADR-001 à 005, `PRODUCT.md`, `DESIGN.md`.
-- **Module Core (backend) : socle codé ET testé** — multi-tenancy, auth Sanctum, permissions, taxes, plans/abonnements/paiements, seeders. **37 tests verts.** **Batches 6 et 7 terminés** (tests Core ; enveloppe d'API unifiée + i18n des messages).
-- **Revue du projet menée en Session 6** : décisions consignées dans l'ADR-006 (§4 ter). Les documents (`context.md`, `system-design.md`, `PRODUCT.md`, README, ADR-001/005) sont alignés sur l'ADR-006 (Session 6). **Batch 8 terminé côté code (8a à 8e : MySQL, `Money`, `currencies`, numérotation, `CheckFiscalYear` avec clôture automatique ; 79 tests verts attendus).** `docs/site` est initialisé (FR seul) et les 5 pages « Règles métier » sont écrites ; **les 22 pages sont écrites** (0 erreur au contrôle `check_docs.py`) ; à copier dans le projet (§8). Ensuite : dettes restantes (§7), controllers Core, module Plateforme (SuperAdmin), Catalogue, Ventes.
+- **Module Core (backend) : socle codé ET testé** — multi-tenancy, auth Sanctum, permissions, taxes, plans/abonnements/paiements, seeders. **Batches 6 et 7 terminés** (tests Core ; enveloppe d'API unifiée + i18n des messages).
+- **Revue du projet menée en Session 6** : décisions consignées dans l'ADR-006 (§4 ter). Les documents (`context.md`, `system-design.md`, `PRODUCT.md`, README, ADR-001/005) sont alignés sur l'ADR-006 (Session 6). **Batch 8 terminé côté code (8a à 8e : MySQL, `Money`, `currencies`, numérotation, `CheckFiscalYear` avec clôture automatique ; 82 tests verts).** `docs/site` est initialisé (FR seul) et les 5 pages « Règles métier » sont écrites ; **les 22 pages sont écrites** (0 erreur au contrôle `check_docs.py`) ; copiés dans le projet et ouverts en local. **Batch 9a terminé** (limitation des tentatives de connexion). Ensuite : 9b CORS, 9c validation en français, controllers Core, module Plateforme (SuperAdmin), Catalogue, Ventes.
 - Synchronisation repo : les changements de la Session 5 ont été commités par le propriétaire au début de la Session 6. Vérifier `git status` au besoin.
 
 ## 3. Documents de référence
 
-| Fichier | Rôle |
-|---|---|
-| `docs/context.md` | **Source de vérité du domaine** : glossaire, règles métier, 49 permissions + matrice par défaut, vocabulaire français de l'interface, règles de gestion des utilisateurs et rôles, suppression/doublons, taxes, abonnements, impression. Seul le propriétaire le modifie : proposer, jamais en autonomie |
-| `docs/system-design.md` | Schéma DB, carte des modules, flux critiques |
-| `docs/adr/ADR-001…005`, `ADR-006` | Décisions techniques (multi-tenancy, auth, permissions, structure des modules, queue ; **ADR-006 : numérotation, montants/TVA, devise, modèles de documents, logos, article**). L'ADR-007 (abonnements) reste à écrire |
-| `docs/agent_instructions.md` | Méthodologie obligatoire (Règle d'Or, i18n, format d'API, etc.) |
-| `PRODUCT.md`, `DESIGN.md`, `README.md` | Identité produit, design, présentation |
+| Fichier                                | Rôle                                                                                                                                                                                                                                                                                                     |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/context.md`                      | **Source de vérité du domaine** : glossaire, règles métier, 49 permissions + matrice par défaut, vocabulaire français de l'interface, règles de gestion des utilisateurs et rôles, suppression/doublons, taxes, abonnements, impression. Seul le propriétaire le modifie : proposer, jamais en autonomie |
+| `docs/system-design.md`                | Schéma DB, carte des modules, flux critiques                                                                                                                                                                                                                                                             |
+| `docs/adr/ADR-001…005`, `ADR-006`      | Décisions techniques (multi-tenancy, auth, permissions, structure des modules, queue ; **ADR-006 : numérotation, montants/TVA, devise, modèles de documents, logos, article**). L'ADR-007 (abonnements) reste à écrire                                                                                   |
+| `docs/agent_instructions.md`           | Méthodologie obligatoire (Règle d'Or, i18n, format d'API, etc.)                                                                                                                                                                                                                                          |
+| `PRODUCT.md`, `DESIGN.md`, `README.md` | Identité produit, design, présentation                                                                                                                                                                                                                                                                   |
 
 `context.md` et l'ADR-003 ont été vérifiés par script : mêmes 49 permissions, mêmes matrices. À refaire après toute modification de permission (seeders inclus).
 
@@ -72,6 +72,7 @@ Détail complet dans `docs/adr/ADR-006-numerotation-devise-modeles-logos.md`. `c
 **Migrations** (`backend/database/migrations/`) : `…000009` plans, `…000010` organisations (porte `default_tax_id`), `…000011` subscriptions, `…000012` fiscal_years, `…000013` warehouses, `…000014` permissions, `…000015` roles, `…000016` super_admins, `…000017` users (+ password_reset_tokens, sessions), `…000018` role_permissions, `…000019` document_sequences, `…000020` tax_types, `…000021` taxes (ajoute `organisations.default_tax_id`), `…000022` payments. Plus cache, jobs et personal_access_tokens (Sanctum). Fichiers supprimés en Session 4 : `0001_01_01_000000_create_users_table.php` (remplacé par `…000017`) et `app/Models/User.php` (remplacé par `Core/Models/User.php`). `laravel/sanctum` est installé.
 
 **`app/Modules/Core/`** :
+
 - `Models/` : DocumentSequence, FiscalYear, Organisation, Payment, Permission, Plan, Role, Subscription, SuperAdmin, Tax, TaxType, User, Warehouse. **`HasFactory` + `newFactory()` explicite** sur Organisation, Role, Permission, User, Warehouse (les modèles vivent sous `App\Modules`, la détection auto de factory échoue).
 - `Traits/BelongsToTenant.php`
 - `Services/DocumentNumberingService.php`
@@ -90,16 +91,19 @@ Détail complet dans `docs/adr/ADR-006-numerotation-devise-modeles-logos.md`. `c
 
 **Format d'API (Batch 7)** : succès `{ success: true, data, meta? }` ; erreur `{ success: false, error, message, errors? }`. Codes : `UNAUTHENTICATED` 401, `SESSION_EXPIRED` 401, `VALIDATION_ERROR` 422 (+ `errors` par champ), `FISCAL_YEAR_CLOSED` 422, `NOT_FOUND` 404, `FORBIDDEN` 403, `METHOD_NOT_ALLOWED` 405 (`Allow` conservé), `CSRF_TOKEN_MISMATCH` 419, `TOO_MANY_REQUESTS` 429 (`Retry-After` conservé), `SERVICE_UNAVAILABLE` 503, `INTERNAL_ERROR` 500 (hors debug, sans détail technique). Le front s'appuie sur `error`, jamais sur `message`. Handlers dans `bootstrap/app.php` (`withExceptions`).
 
-**Tests** (`backend/tests/Feature/Modules/Core/`, miroir de `app/Modules/` — ADR-004) — **79 verts attendus** (dont 2 `ExampleTest` Laravel ; plus `MoneyTest`, `CurrencyTest`, `NumberingSchemaTest`, `DocumentNumberingServiceTest`, et `CheckFiscalYearTest` étendu à 13 tests) :
+**Tests** (`backend/tests/Feature/Modules/Core/`, miroir de `app/Modules/` — ADR-004) — **82 verts, 223 assertions (confirmé)** (dont 2 `ExampleTest` Laravel ; plus `MoneyTest`, `CurrencyTest`, `NumberingSchemaTest`, `DocumentNumberingServiceTest`, et `CheckFiscalYearTest` étendu à 13 tests) :
+
 - `AuthTest` (8) : login valide (enveloppe, utilisateur + permissions, `tenant_id` en session) ; mauvais mot de passe et utilisateur inactif → 422 `VALIDATION_ERROR` ; message localisé selon `Accept-Language` ; champs manquants ; logout (`assertGuest('web')`) ; `me` sans session → 401 ; `me` avec permissions de session.
 - `TenantIsolationTest` : ressource d'un autre tenant → **404** ; témoin même tenant → 200 ; liste filtrée par tenant ; `organisation_id` auto-rempli à la création. Utilise deux **routes sondes** (`api/v1/_probe/warehouses`) enregistrées dans `setUp()` avec la pile `api` + `auth:sanctum` + `set.tenant`, car Core n'a pas encore d'endpoint scopé. **À remplacer par un vrai endpoint** quand `WarehouseController` existera.
 - `ApiResponseFormatTest` (9) : un test par code d'erreur (401, 422, 404, 403, 429, 500, 405, 419, 503), messages comparés en littéral, en-têtes `Retry-After` / `Allow` conservés.
 - `SetLocaleTest` (6) : défaut, `Accept-Language` (dont `fr-FR,fr;q=0.9`), langue non supportée, `users.language` prioritaire, `users.language` inconnue ignorée.
 - `SetTenantContextTest` (3) : 401 `SESSION_EXPIRED` (+ version fr), témoin avec tenant lié à l'application.
-- `CheckFiscalYearTest` (5) : aucun exercice / exercice clôturé / exercice ouvert d'un autre tenant → 422 `FISCAL_YEAR_CLOSED` ; témoin avec injection de `current_fiscal_year_id` ; message fr.
+- `CheckFiscalYearTest` (13) : modes `managed` (refus sans exercice ouvert, injection de `current_fiscal_year_id`, isolation tenant, message fr) et `simple` (création, réutilisation, exercice clos = refus, début d'exercice, clôture automatique, fuseau).
+- `LoginRateLimitTest` (3) : au-delà du seuil → 429 `TOO_MANY_REQUESTS` + `Retry-After` ; autre identifiant non bloqué ; connexion valide dans la limite (seuil fixé à 3 dans le test via `config('auth.login_max_attempts')`).
 - Helper `asUserOf(Organisation $org, string $language = 'en')` dans `Tests\TestCase`. `FiscalYearFactory` ajoutée (état `closed()`).
 
 **Bugs trouvés et corrigés en Session 6 (par les tests)** :
+
 1. `bootstrap/app.php` n'appelait pas `$middleware->statefulApi()` → pas de session sur `api/*` → login en 500 (`Session store not set on request`).
 2. `AuthController::logout()` appelait `Auth::logout()` : `auth:sanctum` rend la garde `sanctum` par défaut, qui n'a pas de `logout()` → 500. Corrigé : `Auth::guard('web')->logout()`.
 3. `UserFactory` pointait vers `App\Models\User` (supprimé en Session 4).
@@ -107,12 +111,12 @@ Détail complet dans `docs/adr/ADR-006-numerotation-devise-modeles-logos.md`. `c
 
 ## 6. Utilisateurs de test
 
-| Email | Rôle | Warehouse |
-|---|---|---|
-| `operator@test.com` | Operator (niveau 1) | Dépôt Principal |
-| `lead@test.com` | Lead_Operator (niveau 2) | Dépôt Principal |
-| `manager@test.com` | Manager (niveau 3) | — |
-| `admin@test.com` | Admin (niveau 4) | — |
+| Email               | Rôle                     | Warehouse       |
+| ------------------- | ------------------------ | --------------- |
+| `operator@test.com` | Operator (niveau 1)      | Dépôt Principal |
+| `lead@test.com`     | Lead_Operator (niveau 2) | Dépôt Principal |
+| `manager@test.com`  | Manager (niveau 3)       | —               |
+| `admin@test.com`    | Admin (niveau 4)         | —               |
 
 Mot de passe de test : voir `OrganisationSeeder` (non recopié ici).
 
@@ -122,9 +126,9 @@ Mot de passe de test : voir `OrganisationSeeder` (non recopié ici).
 
 1. ~~Format de réponse API~~ — **fait** (Batch 7, voir §5 « Format d'API »).
 2. ~~i18n des messages du module Core~~ — **fait** (Batch 7 ; vérifié par `grep` : plus aucune chaîne en dur dans `app/Modules`).
-3. **Limitation de débit** sur les routes d'authentification (login surtout).
+3. ~~Limitation de débit sur les routes d'authentification (login surtout)~~ — **fait** (Batch 9a : throttle:login, AUTH_LOGIN_MAX_ATTEMPTS).
 4. **CORS et domaines Sanctum** (ADR-002) : `config/cors.php` absent du repo, `.env.example` sans `SANCTUM_STATEFUL_DOMAINS` ni `SESSION_DOMAIN`. Les tests passent grâce au défaut `localhost` de Sanctum. À configurer avant tout déploiement ; vérifier la doc officielle Laravel/Sanctum (versions actuelles) avant de coder.
-5. **Couverture Core restante** : `DocumentNumberingService` (format, incrément, séquence par exercice, ligne de séquence créée à la première utilisation), `User::hasPermission/canManage/canDeleteOwnedBy`. (`SetTenantContext` et `CheckFiscalYear` : testés en Batch 7.)
+5. **Couverture Core restante** : `User::hasPermission/canManage/canDeleteOwnedBy`. (`SetTenantContext` et `CheckFiscalYear` : testés en Batch 7.)
 6. **SuperAdmin** : `SuperAdminSeeder` (identifiants depuis `.env`, jamais en dur), route `POST api/v1/super/auth/login`, middleware de liste blanche d'adresses IP (`.env`). Prévus par l'ADR-002, non codés.
 7. **`CreateOrganisationAction`** (Core) : reprend ce que fait `OrganisationSeeder` (4 rôles et permissions, taxes par défaut et `default_tax_id`, exercice fiscal, abonnement) ; le seeder doit l'appeler.
 8. **`AssignPlanAction`** : crée le nouvel abonnement, passe l'ancien à `replaced`, garantit un seul actif (transaction + verrou), avec test. Prévoir le passage automatique à `expired`.
@@ -134,26 +138,22 @@ Mot de passe de test : voir `OrganisationSeeder` (non recopié ici).
 12. **Messages de validation Laravel en français** : `lang/fr/validation.php` absent ; les règles par défaut (`string`, `email`, …) s'affichent en anglais pour un utilisateur `fr`. À trancher : fichier maison au fil des règles utilisées, ou package `laravel-lang/lang` (dépendance à justifier).
 13. **Statuts hors enveloppe** : 409, 413, 415 et autres `HttpException` non listées gardent le format Laravel ; en debug local, le 500 garde aussi la page détaillée (voulu). Étendre la table de `bootstrap/app.php` au besoin.
 14. **`message` des actions asynchrones** : règle d'`agent_instructions` (clé i18n traduite par le front) à appliquer avec `ImportExportController` ; ne concerne pas les erreurs, localisées par le back.
-19. **ADR-002** : sa liste des routes cite `POST /sanctum/csrf-cookie` ; la route fournie par Sanctum est `GET /sanctum/csrf-cookie` (à confirmer par `php artisan route:list --path=sanctum`, puis corriger l'ADR).
-20. **Maintenir `docs/site`** : à chaque batch, mettre à jour la page concernée (et `ops/changelog.md`), puis lancer `python3 <skill project-docs>/scripts/check_docs.py docs/site`. **Ajouter l'anglais** : `"en"` dans `languages` de `docs/site/config.json`, pages dans `content/v1/en/`.
-15. **Correction d'`agent_instructions.md`** (messages d'erreur localisés par le back, champ `errors`, `SetLocale`) : proposée en Session 6 ; vérifier qu'elle est commitée.
-16. **`docs/site` (skill `project-docs`)** : initialisé en Session 6 (palette Ardoise, Inter + JetBrains Mono, icônes Lucide, thème clair, **FR seul**). 5 pages « Règles métier » écrites et vérifiées. **Fait** : 22 pages en français (Démarrer, Architecture, Règles métier, Développement, Référence, Exploitation), écrites à partir du vrai code ; chaque page distingue « codé » et « décidé ». Pages à relire ou compléter : « Installation » (non essayée sur un clone neuf), « Déploiement » (rien n'est déployé), « Front-end » (interface non commencée) ; la page « Installation » n'a pas été essayée sur un clone neuf (à vérifier). À y consigner : enveloppe d'API et codes d'erreur, résolution de la langue, lancement des tests sur MySQL. La capture prévue par le modèle pour la page « Installation » a été retirée (pas de capture disponible) ; à ajouter si souhaité.
-17. ~~Alignement des documents sur l'ADR-006~~ — **fait** (Session 6). MySQL confirmé partout (développement, tests, production). Reste : `context.md` annonce 9 rapports et 50 permissions ; `PRODUCT.md` a été corrigé pour les 9 rapports.
-18. **Validation comptable** (ADR-006, « Points ouverts ») : TVA arrondie par taux, série par entrepôt, continuité de la série des ventes. Avant la mise en production, pas avant le Batch 8.
+15. **ADR-002** : sa liste des routes cite `POST /sanctum/csrf-cookie` ; la route fournie par Sanctum est `GET /sanctum/csrf-cookie` (à confirmer par `php artisan route:list --path=sanctum`, puis corriger l'ADR).
+16. **Maintenir `docs/site`** : à chaque batch, mettre à jour la page concernée (et `ops/changelog.md`), puis lancer `python3 <skill project-docs>/scripts/check_docs.py docs/site`. **Ajouter l'anglais** : `"en"` dans `languages` de `docs/site/config.json`, pages dans `content/v1/en/`.
+17. **Correction d'`agent_instructions.md`** (messages d'erreur localisés par le back, champ `errors`, `SetLocale`) : proposée en Session 6 ; vérifier qu'elle est commitée.
+18. **`docs/site` (skill `project-docs`)** : initialisé en Session 6 (palette Ardoise, Inter + JetBrains Mono, icônes Lucide, thème clair, **FR seul**). 5 pages « Règles métier » écrites et vérifiées. **Fait** : 22 pages en français (Démarrer, Architecture, Règles métier, Développement, Référence, Exploitation), écrites à partir du vrai code ; chaque page distingue « codé » et « décidé ». Pages à relire ou compléter : « Installation » (non essayée sur un clone neuf), « Déploiement » (rien n'est déployé), « Front-end » (interface non commencée) ; la page « Installation » n'a pas été essayée sur un clone neuf (à vérifier). À y consigner : enveloppe d'API et codes d'erreur, résolution de la langue, lancement des tests sur MySQL. La capture prévue par le modèle pour la page « Installation » a été retirée (pas de capture disponible) ; à ajouter si souhaité.
+19. ~~Alignement des documents sur l'ADR-006~~ — **fait** (Session 6). MySQL confirmé partout (développement, tests, production). Reste : `context.md` annonce 9 rapports et 50 permissions ; `PRODUCT.md` a été corrigé pour les 9 rapports.
+20. **Validation comptable** (ADR-006, « Points ouverts ») : TVA arrondie par taux, série par entrepôt, continuité de la série des ventes. Avant la mise en production, pas avant le Batch 8.
 
 ## 8. Prochaine étape
 
-1. **Batch 8 — fondations de la revue (ADR-006), dans cet ordre** (RED → GREEN, une tranche à la fois ; migrations modifiées en place + `migrate:fresh`, rien n'est déployé) :
-   - ~~**8a**~~ **fait** : MySQL local (`.env`, `.env.example`, `phpunit.xml` → base `mini_store_erp_test`), 37 tests verts.
-   - ~~**8b**~~ **fait** : `Money` (`brick/math ^0.14` déclaré). (Consigne d'origine : vérifier l'API de `brick/math` dans `vendor/`, `composer require brick/math:^0.14` (déclaration explicite), service + tests d'arrondi HALF_UP.)
-   - ~~**8c**~~ **fait** : `currencies` + `organisations.currency_code` FK (XOF seul), modèle, seed, tests.
-   - ~~**8d**~~ **fait** : numérotation : migrations (`document_sequences`, `warehouses.prefix_*`, colonnes d'`organisations`), réécriture de `DocumentNumberingService` + tests (format, année/mois, remise à zéro annuelle, format figé, réservation du préfixe, course à la première série, concurrence à deux connexions). Factories et seeders suivent (préfixes d'entrepôt).
-   - ~~**8e**~~ **fait** : `CheckFiscalYear` : exercice du jour, création en mode `simple`, **clôture automatique des exercices passés** (mode `simple` uniquement ; `managed` réservé au SuperAdmin ; suppression d'un proforma non converti exemptée du verrou, à appliquer au module Ventes).
-   - **Reste du Batch 8 : copier `docs/site`, `docs/_outils` et `docs/ouvrir-doc-en-local.bat` dans le projet, ouvrir le site en local et relire** (§7, dette 16), puis copie du dossier dans le projet. **Ajouter l'anglais plus tard** : ajouter `"en"` à `languages` dans `docs/site/config.json`, puis écrire les pages dans `content/v1/en/` (une page absente en anglais retombe sur le français) ; les titres anglais de la navigation existent déjà pour le groupe « Règles métier ».
-2. Puis dettes 3 à 5 et 12, controllers Core (dont logos et `document_layouts` dans `OrganisationController`), module Plateforme (registre des modèles), Catalogue, Ventes.
-2. Controllers Core : `OrganisationController` (show, update), `WarehouseController` (CRUD), `UserController` (CRUD + activation), `RoleController` (index, show, update des permissions), `FiscalYearController` (CRUD + ouvrir/fermer), `TaxController` + `TaxTypeController`. Mettre à jour `Core/routes.php`, remplacer les routes sondes de `TenantIsolationTest`.
-3. Module Plateforme (SuperAdmin) : plans, attribution, paiements, organisations et leurs Admins (dettes 6 à 9).
-4. Module Catalogue : premier module métier, dépend d'un Core complet et testé.
+Batch 8 terminé (79 tests). Batch 9a terminé : limitation des tentatives de connexion (`throttle:login`, `AUTH_LOGIN_MAX_ATTEMPTS`), **82 tests verts**.
+
+1. **Batch 9b : CORS et domaines Sanctum.** Décision : front et API sur des domaines séparés en production (noms réels pas encore choisis), donc tout vient de `.env` (`SANCTUM_STATEFUL_DOMAINS`, `SESSION_DOMAIN`, origines CORS). Vérifier la doc officielle Laravel/Sanctum avant de coder.
+2. **Batch 9c : messages de validation en français** (`lang/fr/validation.php`, fichier maison ou package : comparer).
+3. **Batch 10 : contrôleurs du module Core**, un par un. D'abord un mécanisme de vérification des permissions (Gate ou middleware), puis `WarehouseController` (remplace les routes sondes de `TenantIsolationTest`), Organisation (avec logos), Users, Roles, FiscalYears, Taxes.
+4. Module Plateforme (SuperAdmin), puis Catalogue, Tiers, Ventes, Achats, Stock, Analytics, ImportExport, interface Vue.
+5. À vérifier au déploiement : adresse IP réelle derrière un proxy (_trusted proxies_), sinon le compteur du login est partagé.
 
 ## 9. Règles à respecter au codage
 

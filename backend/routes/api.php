@@ -7,7 +7,7 @@ Route::prefix('v1')->group(function () {
 
     // ── Auth — public (pas de middleware tenant) ───────────────────────────────
     Route::prefix('auth')->controller(AuthController::class)->group(function () {
-        Route::post('login', 'login');
+        Route::post('login', 'login')->middleware('throttle:login');
         Route::post('logout', 'logout')->middleware('auth:sanctum');
         Route::get('me', 'me')->middleware('auth:sanctum');
     });
